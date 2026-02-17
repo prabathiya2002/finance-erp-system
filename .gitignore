@@ -1,0 +1,60 @@
+# Angular / Node.js
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/.sass-cache/
+frontend/npm-debug.log*
+frontend/yarn-debug.log*
+frontend/yarn-error.log*
+
+# Java / Maven
+backend/target/
+backend/.mvn/
+backend/mvnw
+backend/mvnw.cmd
+*.class
+*.jar
+*.war
+*.ear
+*.log
+
+# IDE
+.vscode/settings.json
+.vscode/launch.json
+.idea/
+*.iml
+*.iws
+.project
+.classpath
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Build outputs
+*.log
+*.tmp
+*.temp
+
+# Environment files
+.env
+.env.local
+backend/src/main/resources/application-local.properties
+
+# Compiled output
+/tmp/
+/out-tsc/
+/bazel-out/
+
+# Angular cache
+.angular/cache
+
+# Test coverage
+coverage/
+*.lcov
+
+# Dependencies lock (optional - uncomment if you want to track these)
+# frontend/package-lock.json
+# backend/pom.xml.tag
