@@ -1,3 +1,4 @@
+﻿import { appAlert } from './utils/app-feedback';
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -575,68 +576,6 @@ interface InvoiceTemplate {
       color: #95a5a6;
     }
 
-    .modal {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(0,0,0,0.5);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 1000;
-    }
-
-    .modal-content {
-      background: white;
-      border-radius: 12px;
-      width: 90%;
-      max-width: 700px;
-      max-height: 90vh;
-      overflow-y: auto;
-    }
-
-    .modal-content.small {
-      max-width: 500px;
-    }
-
-    .modal-header {
-      padding: 20px;
-      border-bottom: 1px solid #ecf0f1;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .modal-header h3 {
-      margin: 0;
-      color: #2c3e50;
-    }
-
-    .close-btn {
-      background: none;
-      border: none;
-      font-size: 28px;
-      cursor: pointer;
-      color: #95a5a6;
-    }
-
-    .close-btn:hover {
-      color: #2c3e50;
-    }
-
-    .modal-body {
-      padding: 20px;
-    }
-
-    .modal-footer {
-      padding: 20px;
-      border-top: 1px solid #ecf0f1;
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-    }
 
     .form-group {
       display: flex;
@@ -878,7 +817,7 @@ export class InvoiceTemplatesComponent implements OnInit {
   currentDate = new Date();
   dueDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // 30 days from now
 
-  private apiUrl = 'http://localhost:8080/api';
+  private apiUrl = '/api';
 
   constructor(private http: HttpClient) {}
 
@@ -943,7 +882,7 @@ export class InvoiceTemplatesComponent implements OnInit {
 
   saveTemplate() {
     if (!this.currentTemplate.templateName || !this.currentTemplate.templateType) {
-      alert('Please fill in all required fields');
+      appAlert('Please fill in all required fields');
       return;
     }
 
@@ -957,13 +896,13 @@ export class InvoiceTemplatesComponent implements OnInit {
 
     request.subscribe({
       next: () => {
-        alert(`Template ${this.isEditMode ? 'updated' : 'created'} successfully!`);
+        appAlert(`Template ${this.isEditMode ? 'updated' : 'created'} successfully!`);
         this.closeModal();
         this.loadTemplates();
       },
       error: (error) => {
         console.error('Error saving template:', error);
-        alert('Error saving template');
+        appAlert('Error saving template');
       }
     });
   }
@@ -983,13 +922,13 @@ export class InvoiceTemplatesComponent implements OnInit {
 
     this.http.delete(`${this.apiUrl}/invoice-templates/${this.selectedTemplate.id}`).subscribe({
       next: () => {
-        alert('Template deleted successfully!');
+        appAlert('Template deleted successfully!');
         this.closeDeleteModal();
         this.loadTemplates();
       },
       error: (error) => {
         console.error('Error deleting template:', error);
-        alert('Error deleting template');
+        appAlert('Error deleting template');
       }
     });
   }
@@ -1078,3 +1017,5 @@ export class InvoiceTemplatesComponent implements OnInit {
     };
   }
 }
+
+

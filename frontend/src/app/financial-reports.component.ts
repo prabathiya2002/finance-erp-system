@@ -1,3 +1,4 @@
+﻿import { appAlert } from './utils/app-feedback';
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -245,7 +246,7 @@ interface Account {
 
           <div class="report-summary">
             <div class="balance-status" [class.balanced]="currentReport.isBalanced" [class.unbalanced]="!currentReport.isBalanced">
-              {{ currentReport.isBalanced ? '✅ Books are Balanced' : '❌ Books are NOT Balanced' }}
+              {{ currentReport.isBalanced ? 'Books are Balanced' : 'Books are NOT Balanced' }}
             </div>
           </div>
         </div>
@@ -427,7 +428,7 @@ export class FinancialReportsComponent implements OnInit {
   selectedAccountId = '';
   accounts: Account[] = [];
   
-  private apiUrl = 'http://localhost:8080/api';
+  private apiUrl = '/api';
   
   constructor(private http: HttpClient) {}
   
@@ -495,7 +496,7 @@ export class FinancialReportsComponent implements OnInit {
         },
         error: (error) => {
           console.error('Error generating report:', error);
-          alert('Error generating Income Statement');
+          appAlert('Error generating Income Statement');
         }
       });
   }
@@ -508,7 +509,7 @@ export class FinancialReportsComponent implements OnInit {
         },
         error: (error) => {
           console.error('Error generating report:', error);
-          alert('Error generating Balance Sheet');
+          appAlert('Error generating Balance Sheet');
         }
       });
   }
@@ -521,7 +522,7 @@ export class FinancialReportsComponent implements OnInit {
         },
         error: (error) => {
           console.error('Error generating report:', error);
-          alert('Error generating Trial Balance');
+          appAlert('Error generating Trial Balance');
         }
       });
   }
@@ -534,14 +535,14 @@ export class FinancialReportsComponent implements OnInit {
         },
         error: (error) => {
           console.error('Error generating report:', error);
-          alert('Error generating Cash Flow Statement');
+          appAlert('Error generating Cash Flow Statement');
         }
       });
   }
   
   getAccountLedger() {
     if (!this.selectedAccountId) {
-      alert('Please select an account');
+      appAlert('Please select an account');
       return;
     }
     
@@ -552,14 +553,14 @@ export class FinancialReportsComponent implements OnInit {
         },
         error: (error) => {
           console.error('Error generating report:', error);
-          alert('Error generating Account Ledger');
+          appAlert('Error generating Account Ledger');
         }
       });
   }
   
   exportReport() {
     if (!this.currentReport) {
-      alert('Please generate a report first');
+      appAlert('Please generate a report first');
       return;
     }
 
@@ -693,3 +694,5 @@ export class FinancialReportsComponent implements OnInit {
     XLSX.writeFile(wb, filename);
   }
 }
+
+

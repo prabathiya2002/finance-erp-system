@@ -1,3 +1,4 @@
+﻿import { appAlert } from './utils/app-feedback';
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -130,7 +131,7 @@ export class ReconComponent implements OnInit {
   
   import(){ 
     this.api.import(this.items).subscribe(() => {
-      alert('Bank statement items imported successfully!');
+      appAlert('Bank statement items imported successfully!');
     }); 
   }
   
@@ -138,7 +139,7 @@ export class ReconComponent implements OnInit {
     this.api.matches(this.period).subscribe(res => {
       this.suggestions = res;
       if (res.length === 0) {
-        alert('No matching suggestions found for this period.');
+        appAlert('No matching suggestions found for this period.');
       }
     }); 
   }
@@ -161,3 +162,5 @@ export class ReconComponent implements OnInit {
     return 'Low';
   }
 }
+
+

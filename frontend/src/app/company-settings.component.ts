@@ -1,3 +1,4 @@
+﻿import { appAlert, appConfirm } from './utils/app-feedback';
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -67,7 +68,7 @@ interface CompanySettings {
             <!-- Logo Preview -->
             <div class="logo-preview-inline" *ngIf="settings.companyLogo">
               <img [src]="settings.companyLogo" alt="Company Logo" (error)="onImageError()">
-              <button class="btn-remove" (click)="removeLogo()" type="button">✕ Remove</button>
+              <button class="btn-remove" (click)="removeLogo()" type="button">Remove</button>
               <p *ngIf="imageLoadError" class="error-text">Failed to load logo</p>
             </div>
           </div>
@@ -197,8 +198,9 @@ interface CompanySettings {
   styles: [`
     .company-settings-container {
       padding: 20px;
-      max-width: 1200px;
-      margin: 0 auto;
+      width: 100%;
+      max-width: 100%;
+      margin: 0;
     }
 
     .header {
@@ -417,7 +419,7 @@ export class CompanySettingsComponent implements OnInit {
   };
   
   imageLoadError = false;
-  private apiUrl = 'http://localhost:8080/api';
+  private apiUrl = '/api';
 
   constructor(private http: HttpClient) {}
 
@@ -432,25 +434,45 @@ export class CompanySettingsComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading company settings:', error);
-        alert('Error loading company settings');
+        appAlert('Error loading company settings');
       }
     });
   }
 
   saveSettings() {
     if (!this.settings.companyName) {
-      alert('Company name is required');
+      appAlert('Company name is required');
       return;
     }
 
-    this.http.put<CompanySettings>(`${this.apiUrl}/company-settings`, this.settings).subscribe({
+    const payload: CompanySettings = {
+      companyName: (this.settings.companyName || '').trim(),
+      companyLogo: this.settings.companyLogo || '',
+      address: this.settings.address || '',
+      city: this.settings.city || '',
+      state: this.settings.state || '',
+      zipCode: this.settings.zipCode || '',
+      country: this.settings.country || '',
+      phone: this.settings.phone || '',
+      fax: this.settings.fax || '',
+      email: this.settings.email || '',
+      website: this.settings.website || '',
+      taxId: this.settings.taxId || '',
+      registrationNumber: this.settings.registrationNumber || '',
+      invoiceFooterMessage: this.settings.invoiceFooterMessage || '',
+      termsAndConditions: this.settings.termsAndConditions || '',
+      currency: this.settings.currency || 'USD',
+      currencySymbol: this.settings.currencySymbol || '$'
+    };
+
+    this.http.put<CompanySettings>(`${this.apiUrl}/company-settings`, payload).subscribe({
       next: (data) => {
         this.settings = data;
-        alert('Company settings saved successfully!');
+        appAlert('Company settings saved successfully!');
       },
       error: (error) => {
         console.error('Error saving company settings:', error);
-        alert('Error saving company settings');
+        appAlert(error?.error?.message || 'Error saving company settings');
       }
     });
   }
@@ -464,13 +486,13 @@ export class CompanySettingsComponent implements OnInit {
     if (file) {
       // Validate file type
       if (!file.type.startsWith('image/')) {
-        alert('Please select an image file');
+        appAlert('Please select an image file');
         return;
       }
 
       // Validate file size (max 2MB)
       if (file.size > 2 * 1024 * 1024) {
-        alert('File size must be less than 2MB');
+        appAlert('File size must be less than 2MB');
         return;
       }
 
@@ -484,10 +506,12 @@ export class CompanySettingsComponent implements OnInit {
     }
   }
 
-  removeLogo() {
-    if (confirm('Are you sure you want to remove the logo?')) {
+  async removeLogo() {
+    if (await appConfirm('Are you sure you want to remove the logo?')) {
       this.settings.companyLogo = '';
       this.imageLoadError = false;
     }
   }
 }
+
+

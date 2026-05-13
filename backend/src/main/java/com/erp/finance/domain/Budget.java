@@ -1,43 +1,24 @@
 package com.erp.finance.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.annotation.Id;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-@Entity
-@Table(name = "budgets")
+@Document(collection = "budgets")
 public class Budget {
     
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
     
-    @Column(nullable = false)
     private String name;
-    
-    @Column(length = 1000)
     private String description;
-    
-    @Column(nullable = false)
     private Integer fiscalYear;
-    
-    @Column(nullable = false)
-    @Enumerated(EnumType.STRING)
     private BudgetPeriod period;
-    
-    @Column(nullable = false)
-    @Enumerated(EnumType.STRING)
     private BudgetType type;
-    
-    @Column(nullable = false)
-    @Enumerated(EnumType.STRING)
     private BudgetStatus status;
-    
-    @Column(nullable = false)
     private LocalDate startDate;
-    
-    @Column(nullable = false)
     private LocalDate endDate;
     
     private LocalDate createdDate;
@@ -48,7 +29,6 @@ public class Budget {
     
     private String notes;
     
-    @OneToMany(mappedBy = "budget", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<BudgetLine> budgetLines = new ArrayList<>();
     
     public enum BudgetPeriod {
@@ -79,12 +59,8 @@ public class Budget {
     }
     
     // Getters and Setters
-    public Long getId() {
-        return id;
-    }
-    
-    public void setId(Long id) {
-        this.id = id;
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id;
     }
     
     public String getName() {

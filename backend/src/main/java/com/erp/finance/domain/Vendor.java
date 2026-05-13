@@ -1,36 +1,26 @@
 package com.erp.finance.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.annotation.Id;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-@Entity
-@Table(name = "vendors")
+@Document(collection = "vendors")
 public class Vendor {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
 
-    @Column(nullable = false)
     private String name;
-
     private String contactPerson;
     private String email;
     private String phone;
-    
-    @Column(length = 1000)
     private String address;
-
-    @Column(nullable = false)
     private String status = "Active";
-
-    private Long accountId; // Link to Chart of Accounts
-
-    @Transient
+    private String accountId; // Link to Chart of Accounts
     private BigDecimal balance = BigDecimal.ZERO; // Current AP balance
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
@@ -50,8 +40,8 @@ public class Vendor {
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
 
-    public Long getAccountId() { return accountId; }
-    public void setAccountId(Long accountId) { this.accountId = accountId; }
+    public String getAccountId() { return accountId; }
+    public void setAccountId(String accountId) { this.accountId = accountId; }
 
     public BigDecimal getBalance() { return balance; }
     public void setBalance(BigDecimal balance) { this.balance = balance; }

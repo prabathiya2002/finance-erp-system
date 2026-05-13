@@ -32,7 +32,7 @@ public class BudgetService {
         return budgetRepository.findAll();
     }
     
-    public Optional<Budget> getBudgetById(Long id) {
+    public Optional<Budget> getBudgetById(String id) {
         return budgetRepository.findById(id);
     }
     
@@ -73,7 +73,7 @@ public class BudgetService {
         return savedBudget;
     }
     
-    public Budget updateBudget(Long id, Budget budgetDetails) {
+    public Budget updateBudget(String id, Budget budgetDetails) {
         Budget budget = budgetRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Budget not found with id: " + id));
         
@@ -95,7 +95,7 @@ public class BudgetService {
         return budgetRepository.save(budget);
     }
     
-    public void deleteBudget(Long id) {
+    public void deleteBudget(String id) {
         Budget budget = budgetRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Budget not found with id: " + id));
         
@@ -107,7 +107,7 @@ public class BudgetService {
         budgetRepository.delete(budget);
     }
     
-    public Budget approveBudget(Long id, String approvedBy) {
+    public Budget approveBudget(String id, String approvedBy) {
         Budget budget = budgetRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Budget not found with id: " + id));
         
@@ -123,7 +123,7 @@ public class BudgetService {
         return budgetRepository.save(budget);
     }
     
-    public Budget submitBudget(Long id) {
+    public Budget submitBudget(String id) {
         Budget budget = budgetRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Budget not found with id: " + id));
         
@@ -141,7 +141,7 @@ public class BudgetService {
         return budgetRepository.save(budget);
     }
     
-    public Budget activateBudget(Long id) {
+    public Budget activateBudget(String id) {
         Budget budget = budgetRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Budget not found with id: " + id));
         
@@ -153,11 +153,11 @@ public class BudgetService {
         return budgetRepository.save(budget);
     }
     
-    public List<BudgetLine> getBudgetLines(Long budgetId) {
+    public List<BudgetLine> getBudgetLines(String budgetId) {
         return budgetLineRepository.findByBudgetId(budgetId);
     }
     
-    public BudgetLine addBudgetLine(Long budgetId, BudgetLine budgetLine) {
+    public BudgetLine addBudgetLine(String budgetId, BudgetLine budgetLine) {
         Budget budget = budgetRepository.findById(budgetId)
             .orElseThrow(() -> new RuntimeException("Budget not found with id: " + budgetId));
         
@@ -176,7 +176,7 @@ public class BudgetService {
         return budgetLineRepository.save(budgetLine);
     }
     
-    public BudgetLine updateBudgetLine(Long lineId, BudgetLine lineDetails) {
+    public BudgetLine updateBudgetLine(String lineId, BudgetLine lineDetails) {
         BudgetLine line = budgetLineRepository.findById(lineId)
             .orElseThrow(() -> new RuntimeException("Budget line not found with id: " + lineId));
         
@@ -192,7 +192,7 @@ public class BudgetService {
         return budgetLineRepository.save(line);
     }
     
-    public void deleteBudgetLine(Long lineId) {
+    public void deleteBudgetLine(String lineId) {
         BudgetLine line = budgetLineRepository.findById(lineId)
             .orElseThrow(() -> new RuntimeException("Budget line not found with id: " + lineId));
         
@@ -208,7 +208,7 @@ public class BudgetService {
     /**
      * Calculate variance analysis comparing budget to actual for a given period
      */
-    public Map<String, Object> calculateVarianceAnalysis(Long budgetId) {
+    public Map<String, Object> calculateVarianceAnalysis(String budgetId) {
         Budget budget = budgetRepository.findById(budgetId)
             .orElseThrow(() -> new RuntimeException("Budget not found with id: " + budgetId));
         
@@ -286,7 +286,7 @@ public class BudgetService {
     /**
      * Calculate actual amount for an account within a date range from journal entries
      */
-    private BigDecimal calculateActualAmount(Long accountId, LocalDate startDate, LocalDate endDate) {
+    private BigDecimal calculateActualAmount(String accountId, LocalDate startDate, LocalDate endDate) {
         // Get all posted journals within the date range
         List<JournalEntry> journals = journalRepository.findByDateBetweenAndStatus(startDate, endDate, JournalStatus.POSTED);
         

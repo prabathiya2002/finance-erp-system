@@ -29,31 +29,31 @@ import { GlService } from './services';
           <div class="stats-grid">
             <div class="stat-card success">
               <div class="stat-label">Total Assets</div>
-              <div class="stat-value" style="color: #4caf50;">&#36;{{tb.assets | number:'1.2-2'}}</div>
+              <div class="stat-value text-success">&#36;{{tb.assets | number:'1.2-2'}}</div>
               <i class="fas fa-coins stat-icon"></i>
             </div>
             
             <div class="stat-card warning">
               <div class="stat-label">Total Liabilities</div>
-              <div class="stat-value" style="color: #ff9800;">&#36;{{tb.liabilities | number:'1.2-2'}}</div>
+              <div class="stat-value text-warning">&#36;{{tb.liabilities | number:'1.2-2'}}</div>
               <i class="fas fa-file-invoice-dollar stat-icon"></i>
             </div>
             
-            <div class="stat-card" style="border-left-color: #2196f3;">
+            <div class="stat-card text-info" style="border-left-color: #2196f3;">
               <div class="stat-label">Total Equity</div>
-              <div class="stat-value" style="color: #2196f3;">&#36;{{tb.equity | number:'1.2-2'}}</div>
+              <div class="stat-value text-info">&#36;{{tb.equity | number:'1.2-2'}}</div>
               <i class="fas fa-landmark stat-icon"></i>
             </div>
             
             <div class="stat-card success">
               <div class="stat-label">Total Revenue</div>
-              <div class="stat-value" style="color: #4caf50;">&#36;{{tb.revenue | number:'1.2-2'}}</div>
+              <div class="stat-value text-success">&#36;{{tb.revenue | number:'1.2-2'}}</div>
               <i class="fas fa-arrow-up stat-icon"></i>
             </div>
             
             <div class="stat-card danger">
               <div class="stat-label">Total Expenses</div>
-              <div class="stat-value" style="color: #f44336;">&#36;{{tb.expenses | number:'1.2-2'}}</div>
+              <div class="stat-value text-danger">&#36;{{tb.expenses | number:'1.2-2'}}</div>
               <i class="fas fa-arrow-down stat-icon"></i>
             </div>
             
@@ -67,8 +67,8 @@ import { GlService } from './services';
           </div>
 
           <div style="margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #2196f3;">
-            <h4 style="margin: 0 0 10px 0; color: #333;"><i class="fas fa-info-circle"></i> Accounting Equation Verification</h4>
-            <p style="margin: 0; color: #666; font-size: 1.1rem;">
+            <h4 style="margin: 0 0 10px 0;" class="text-dark"><i class="fas fa-info-circle"></i> Accounting Equation Verification</h4>
+            <p style="margin: 0; font-size: 1.1rem;" class="text-secondary">
               <strong>Assets</strong> (&#36;{{tb.assets | number:'1.2-2'}}) = 
               <strong>Liabilities</strong> (&#36;{{tb.liabilities | number:'1.2-2'}}) + 
               <strong>Equity</strong> (&#36;{{tb.equity | number:'1.2-2'}})
@@ -77,10 +77,10 @@ import { GlService } from './services';
         </div>
       </div>
 
-      <div *ngIf="!tb" style="text-align:center; padding:60px; color:#666;">
+      <div *ngIf="!tb" style="text-align:center; padding:60px;" class="text-secondary">
         <i class="fas fa-chart-bar" style="font-size: 4rem; opacity: 0.3;"></i>
         <p style="margin-top: 20px; font-size: 1.1rem;">No trial balance data available.</p>
-        <p style="color: #999;">Enter a period and click "Generate Report" to view the trial balance.</p>
+        <p class="text-muted">Enter a period and click "Generate Report" to view the trial balance.</p>
       </div>
     </div>
   `

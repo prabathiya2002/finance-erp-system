@@ -1,3 +1,4 @@
+﻿import { appAlert, appConfirm } from './utils/app-feedback';
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -292,13 +293,6 @@ import * as XLSX from 'xlsx';
     .btn-outline:hover { background: #f5f5f5; }
     .btn-sm { padding: 4px 8px; font-size: 12px; }
     
-    .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
-    .modal-content { background: white; border-radius: 10px; width: 90%; max-width: 700px; max-height: 90vh; overflow-y: auto; }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid #e0e0e0; }
-    .modal-header h3 { margin: 0; color: #1a237e; }
-    .close-btn { background: none; border: none; font-size: 24px; cursor: pointer; color: #666; }
-    .modal-body { padding: 20px; }
-    .modal-footer { padding: 20px; border-top: 1px solid #e0e0e0; display: flex; justify-content: flex-end; gap: 10px; }
     
     .form-group { margin-bottom: 15px; }
     .form-group label { display: block; margin-bottom: 5px; font-weight: 600; color: #333; }
@@ -412,7 +406,7 @@ export class FixedAssetsComponent implements OnInit {
 
   saveAsset() {
     if (!this.assetForm.assetName || !this.assetForm.category || !this.assetForm.purchaseCost) {
-      alert('Please fill in all required fields');
+      appAlert('Please fill in all required fields');
       return;
     }
 
@@ -422,7 +416,7 @@ export class FixedAssetsComponent implements OnInit {
           this.loadAssets();
           this.closeAssetModal();
         },
-        error: (err) => alert('Error updating asset: ' + err.message)
+        error: (err) => appAlert('Error updating asset: ' + err.message)
       });
     } else {
       this.http.post('/api/fixed-assets', this.assetForm).subscribe({
@@ -430,32 +424,32 @@ export class FixedAssetsComponent implements OnInit {
           this.loadAssets();
           this.closeAssetModal();
         },
-        error: (err) => alert('Error creating asset: ' + err.message)
+        error: (err) => appAlert('Error creating asset: ' + err.message)
       });
     }
   }
 
-  depreciateAsset(asset: any) {
-    if (confirm(`Record depreciation for ${asset.assetName}?`)) {
+  async depreciateAsset(asset: any) {
+    if (await appConfirm(`Record depreciation for ${asset.assetName}?`)) {
       const today = new Date().toISOString().split('T')[0];
       this.http.post(`/api/fixed-assets/${asset.id}/depreciate`, { date: today }).subscribe({
         next: () => {
-          alert('Depreciation recorded successfully');
+          appAlert('Depreciation recorded successfully');
           this.loadAssets();
         },
-        error: (err) => alert('Error recording depreciation: ' + err.message)
+        error: (err) => appAlert('Error recording depreciation: ' + err.message)
       });
     }
   }
 
-  recordMonthlyDepreciation() {
+  async recordMonthlyDepreciation() {
     const activeAssets = this.assets.filter(a => a.status === 'ACTIVE');
     if (activeAssets.length === 0) {
-      alert('No active assets to depreciate');
+      appAlert('No active assets to depreciate');
       return;
     }
 
-    if (confirm(`Record monthly depreciation for ${activeAssets.length} active asset(s)?`)) {
+    if (await appConfirm(`Record monthly depreciation for ${activeAssets.length} active asset(s)?`)) {
       const today = new Date().toISOString().split('T')[0];
       let processed = 0;
       
@@ -464,7 +458,7 @@ export class FixedAssetsComponent implements OnInit {
           next: () => {
             processed++;
             if (processed === activeAssets.length) {
-              alert(`Depreciation recorded for ${processed} asset(s)`);
+              appAlert(`Depreciation recorded for ${processed} asset(s)`);
               this.loadAssets();
             }
           },
@@ -483,7 +477,7 @@ export class FixedAssetsComponent implements OnInit {
   viewAsset(asset: any) {
     const nbv = this.calculateNetBookValue(asset);
     const details = `Asset Details:\n\nCode: ${asset.assetCode}\nName: ${asset.assetName}\nCategory: ${asset.category}\nPurchase Date: ${asset.purchaseDate}\nPurchase Cost: $${asset.purchaseCost.toFixed(2)}\nSalvage Value: $${asset.salvageValue.toFixed(2)}\nUseful Life: ${asset.usefulLifeYears} years\nDepreciation Method: ${asset.depreciationMethod}\nAccumulated Depreciation: $${asset.accumulatedDepreciation.toFixed(2)}\nNet Book Value: $${nbv.toFixed(2)}\nStatus: ${asset.status}\nLocation: ${asset.location || 'N/A'}\nDescription: ${asset.description || 'N/A'}`;
-    alert(details);
+    appAlert(details);
   }
 
   disposeAsset(asset: any) {
@@ -502,34 +496,34 @@ export class FixedAssetsComponent implements OnInit {
 
   confirmDispose() {
     if (!this.disposeForm.date || this.disposeForm.amount < 0) {
-      alert('Please fill in all fields');
+      appAlert('Please fill in all fields');
       return;
     }
 
     this.http.post(`/api/fixed-assets/${this.selectedAsset.id}/dispose`, this.disposeForm).subscribe({
       next: () => {
-        alert('Asset disposed successfully');
+        appAlert('Asset disposed successfully');
         this.loadAssets();
         this.closeDisposeModal();
       },
-      error: (err) => alert('Error disposing asset: ' + err.message)
+      error: (err) => appAlert('Error disposing asset: ' + err.message)
     });
   }
 
-  deleteAsset(asset: any) {
-    if (confirm(`Delete asset ${asset.assetName}? This action cannot be undone.`)) {
+  async deleteAsset(asset: any) {
+    if (await appConfirm(`Delete asset ${asset.assetName}? This action cannot be undone.`)) {
       this.http.delete(`/api/fixed-assets/${asset.id}`).subscribe({
         next: () => {
           this.loadAssets();
         },
-        error: (err) => alert('Error deleting asset: ' + err.message)
+        error: (err) => appAlert('Error deleting asset: ' + err.message)
       });
     }
   }
 
   exportData() {
     if (!this.filteredAssets || this.filteredAssets.length === 0) {
-      alert('No assets to export. Please add assets first.');
+      appAlert('No assets to export. Please add assets first.');
       return;
     }
 
@@ -580,3 +574,5 @@ export class FixedAssetsComponent implements OnInit {
     XLSX.writeFile(wb, filename);
   }
 }
+
+

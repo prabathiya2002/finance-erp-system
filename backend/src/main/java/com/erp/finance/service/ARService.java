@@ -51,7 +51,7 @@ public class ARService {
         return invoices;
     }
 
-    public ARInvoice getInvoiceById(Long id) {
+    public ARInvoice getInvoiceById(String id) {
         ARInvoice invoice = arInvoiceRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Invoice not found"));
         customerRepository.findById(invoice.getCustomerId()).ifPresent(customer -> {
@@ -130,30 +130,121 @@ public class ARService {
     }
 
     @Transactional
-    public ARInvoice updateInvoice(Long id, ARInvoice updatedInvoice) {
+    public ARInvoice updateInvoice(String id, ARInvoice updatedInvoice) {
         ARInvoice existing = arInvoiceRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Invoice not found"));
+
+        if (existing.getStatus() == ARInvoice.InvoiceStatus.REVERSED) {
+            throw new RuntimeException("Cannot edit a reversed invoice");
+        }
+
+        if (existing.getStatus() == ARInvoice.InvoiceStatus.PAID || existing.getStatus() == ARInvoice.InvoiceStatus.PARTIALLY_PAID) {
+            throw new RuntimeException("Cannot edit an invoice after payments have been recorded");
+        }
+
+        if (updatedInvoice.getAmount() != null && existing.getAmount() != null
+                && updatedInvoice.getAmount().compareTo(existing.getAmount()) != 0) {
+            throw new RuntimeException("Cannot change invoice amount after posting; create an adjustment entry");
+        }
+
+        if (updatedInvoice.getBalance() != null && existing.getBalance() != null
+                && updatedInvoice.getBalance().compareTo(existing.getBalance()) != 0) {
+            throw new RuntimeException("Cannot directly change invoice balance");
+        }
         
         existing.setCustomerId(updatedInvoice.getCustomerId());
         existing.setInvoiceNumber(updatedInvoice.getInvoiceNumber());
         existing.setInvoiceDate(updatedInvoice.getInvoiceDate());
         existing.setDueDate(updatedInvoice.getDueDate());
-        existing.setAmount(updatedInvoice.getAmount());
-        existing.setBalance(updatedInvoice.getBalance());
         existing.setDescription(updatedInvoice.getDescription());
-        existing.setStatus(updatedInvoice.getStatus());
+
+        // Preserve posted financial and payment-tracking values.
+        existing.setAmount(existing.getAmount());
+        existing.setBalance(existing.getBalance());
+        existing.setStatus(existing.getStatus());
         
         return arInvoiceRepository.save(existing);
     }
 
     @Transactional
-    public void deleteInvoice(Long id) {
-        arInvoiceItemRepository.deleteByInvoiceId(id);
-        arInvoiceRepository.deleteById(id);
+    public void deleteInvoice(String id) {
+        ARInvoice invoice = arInvoiceRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Invoice not found"));
+
+        throw new RuntimeException(
+            "AR invoices are posted to the ledger at creation and cannot be deleted. Create a reversing journal/credit note instead: "
+                + invoice.getInvoiceNumber());
+    }
+
+    @Transactional
+    public ARInvoice reverseInvoice(String id, String reason) {
+        ARInvoice invoice = arInvoiceRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Invoice not found"));
+
+        if (invoice.getStatus() == ARInvoice.InvoiceStatus.REVERSED) {
+            throw new RuntimeException("Invoice is already reversed");
+        }
+
+        if (invoice.getStatus() == ARInvoice.InvoiceStatus.PAID
+                || invoice.getStatus() == ARInvoice.InvoiceStatus.PARTIALLY_PAID) {
+            throw new RuntimeException("Cannot reverse an invoice with payments. Reverse related payments first.");
+        }
+
+        Customer customer = null;
+        if (invoice.getCustomerId() != null && !invoice.getCustomerId().isBlank()) {
+            customer = customerRepository.findById(invoice.getCustomerId()).orElse(null);
+        }
+
+        String customerName = customer != null && customer.getName() != null
+            ? customer.getName()
+            : "Unknown Customer";
+
+        Account customerAccount;
+        if (customer != null && customer.getAccountId() != null) {
+            customerAccount = accountRepository.findById(customer.getAccountId())
+                .orElseGet(() -> findOrCreateAccount("1200", "Accounts Receivable - Control", AccountType.ASSET));
+        } else {
+            customerAccount = findOrCreateAccount("1200", "Accounts Receivable - Control", AccountType.ASSET);
+        }
+
+        Account revenueAccount = findOrCreateAccount("4000", "Sales Revenue", AccountType.REVENUE);
+        LocalDate reversalDate = LocalDate.now();
+        String reversalNote = (reason == null || reason.isBlank()) ? "Reversal" : reason.trim();
+
+        JournalEntry journal = new JournalEntry();
+        journal.setDate(reversalDate);
+        journal.setPeriod(reversalDate.format(DateTimeFormatter.ofPattern("yyyy-MM")));
+        journal.setStatus(JournalStatus.POSTED);
+
+        // Reverse original AR invoice posting: Dr Revenue, Cr AR.
+        JournalLine revenueDebitLine = new JournalLine();
+        revenueDebitLine.setJournal(journal);
+        revenueDebitLine.setAccountId(revenueAccount.getId());
+        revenueDebitLine.setDebit(invoice.getAmount());
+        revenueDebitLine.setCredit(BigDecimal.ZERO);
+        revenueDebitLine.setDescription("AR Invoice Reversal: " + invoice.getInvoiceNumber() + " - " + reversalNote);
+
+        JournalLine arCreditLine = new JournalLine();
+        arCreditLine.setJournal(journal);
+        arCreditLine.setAccountId(customerAccount.getId());
+        arCreditLine.setDebit(BigDecimal.ZERO);
+        arCreditLine.setCredit(invoice.getAmount());
+        arCreditLine.setDescription("AR Invoice Reversal: " + invoice.getInvoiceNumber() + " - " + customerName);
+
+        journal.getLines().add(revenueDebitLine);
+        journal.getLines().add(arCreditLine);
+        journalRepository.save(journal);
+
+        postingService.applyLineToAccount(revenueDebitLine);
+        postingService.applyLineToAccount(arCreditLine);
+
+        invoice.setBalance(BigDecimal.ZERO);
+        invoice.setStatus(ARInvoice.InvoiceStatus.REVERSED);
+        return arInvoiceRepository.save(invoice);
     }
 
     // Invoice with items methods
-    public ARInvoiceDTO getInvoiceWithItems(Long id) {
+    public ARInvoiceDTO getInvoiceWithItems(String id) {
         ARInvoice invoice = getInvoiceById(id);
         List<ARInvoiceItem> items = arInvoiceItemRepository.findByInvoiceId(id);
         return new ARInvoiceDTO(invoice, items);
@@ -206,7 +297,7 @@ public class ARService {
     }
 
     @Transactional
-    public ARInvoiceDTO updateInvoiceWithItems(Long id, ARInvoiceDTO dto) {
+    public ARInvoiceDTO updateInvoiceWithItems(String id, ARInvoiceDTO dto) {
         // Delete existing items
         arInvoiceItemRepository.deleteByInvoiceId(id);
 
@@ -247,8 +338,28 @@ public class ARService {
 
     @Transactional
     public void recordPayment(ARPayment payment) {
+        if (payment.getAmount() == null || payment.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new RuntimeException("Payment amount must be greater than zero");
+        }
+
         ARInvoice invoice = arInvoiceRepository.findById(payment.getInvoiceId())
                 .orElseThrow(() -> new RuntimeException("Invoice not found"));
+
+        if (invoice.getStatus() == ARInvoice.InvoiceStatus.PAID) {
+            throw new RuntimeException("Invoice is already fully paid");
+        }
+
+        if (invoice.getStatus() == ARInvoice.InvoiceStatus.REVERSED) {
+            throw new RuntimeException("Cannot apply payment to a reversed invoice");
+        }
+
+        if (payment.getAmount().compareTo(invoice.getBalance()) > 0) {
+            throw new RuntimeException("Payment amount cannot exceed remaining invoice balance");
+        }
+
+        if (payment.getPaymentDate() == null) {
+            payment.setPaymentDate(LocalDate.now());
+        }
         
         // Update invoice balance
         BigDecimal newBalance = invoice.getBalance().subtract(payment.getAmount());
@@ -307,6 +418,11 @@ public class ARService {
         // Post to GL
         postingService.applyLineToAccount(cashLine);
         postingService.applyLineToAccount(arLine);
+
+        // Persist payment audit trail with normalized invoice/customer details
+        payment.setInvoiceNumber(invoice.getInvoiceNumber());
+        payment.setCustomerName(customer.getName());
+        arPaymentRepository.save(payment);
     }
     
     private Account findOrCreateAccount(String code, String name, AccountType type) {
@@ -356,7 +472,7 @@ public class ARService {
         return customers;
     }
 
-    public Customer getCustomerById(Long id) {
+    public Customer getCustomerById(String id) {
         return customerRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Customer not found"));
     }
@@ -383,7 +499,7 @@ public class ARService {
     }
 
     @Transactional
-    public Customer updateCustomer(Long id, Customer updatedCustomer) {
+    public Customer updateCustomer(String id, Customer updatedCustomer) {
         Customer existing = customerRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Customer not found"));
         
@@ -398,7 +514,7 @@ public class ARService {
     }
 
     @Transactional
-    public void deleteCustomer(Long id) {
+    public void deleteCustomer(String id) {
         customerRepository.deleteById(id);
     }
 }

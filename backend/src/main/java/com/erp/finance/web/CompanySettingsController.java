@@ -6,6 +6,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/company-settings")
 @CrossOrigin(origins = "http://localhost:4200", allowCredentials = "true")
@@ -21,12 +23,12 @@ public class CompanySettingsController {
     }
     
     @PutMapping
-    public ResponseEntity<CompanySettings> updateCompanySettings(@RequestBody CompanySettings settings) {
+    public ResponseEntity<?> updateCompanySettings(@RequestBody CompanySettings settings) {
         try {
             CompanySettings updated = companySettingsService.saveCompanySettings(settings);
             return ResponseEntity.ok(updated);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().build();
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage() != null ? e.getMessage() : "Unable to save company settings"));
         }
     }
 }

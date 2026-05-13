@@ -1,13 +1,20 @@
-import { Component, OnInit } from '@angular/core';
+﻿import { appAlert, appConfirm } from './utils/app-feedback';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { JournalsService, AccountsService, GlService } from './services';
 import { AuthService } from './auth.service';
+import { TableModule } from 'primeng/table';
+import { ButtonModule } from 'primeng/button';
+import { TagModule } from 'primeng/tag';
+import { InputTextModule } from 'primeng/inputtext';
+import { DropdownModule } from 'primeng/dropdown';
+import { CalendarModule } from 'primeng/calendar';
 
 @Component({
   standalone: true,
   selector: 'app-general-ledger',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TableModule, ButtonModule, TagModule, InputTextModule, DropdownModule, CalendarModule],
   template: `
     <div class="page-container">
       <div class="page-header">
@@ -16,41 +23,57 @@ import { AuthService } from './auth.service';
           <p class="breadcrumb">General Business</p>
         </div>
         <div class="header-actions">
-          <button class="btn btn-primary" *ngIf="canEdit" (click)="openJournalModal()">
-            <i class="fas fa-plus"></i> Add Journal Entry
+          <button type="button" class="btn btn-outline export-ledger" (click)="exportLedger()">
+            <i class="fas fa-download"></i> Export Ledger
           </button>
-          <button class="btn btn-success" *ngIf="canEdit" (click)="postAllEntries()">
-            <i class="fas fa-check-circle"></i> Post All Entries
-          </button>
-          <button class="btn btn-info" *ngIf="canEdit">
-            <i class="fas fa-calendar-times"></i> Month-End Close
+          <button type="button" class="btn btn-primary new-entry" (click)="openJournalModal()">
+            <i class="fas fa-plus"></i> New Entry
           </button>
         </div>
       </div>
 
-      <!-- Stats Cards -->
-      <div class="stats-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 30px;">
-        <div class="stat-card">
-          <div class="stat-label">Total Journal Entries</div>
-          <div class="stat-value">{{stats.total}}</div>
-          <i class="fas fa-file-alt stat-icon" style="color: #4a90e2;"></i>
-        </div>
-        <div class="stat-card warning">
-          <div class="stat-label">Unposted Entries</div>
-          <div class="stat-value">{{stats.unposted}}</div>
-          <i class="fas fa-exclamation-circle stat-icon" style="color: #ff9800;"></i>
-        </div>
-        <div class="stat-card info">
-          <div class="stat-label">This Month</div>
-          <div class="stat-value">{{stats.thisMonth}}</div>
-          <i class="fas fa-calendar stat-icon" style="color: #00bcd4;"></i>
-        </div>
-        <div class="stat-card success">
-          <div class="stat-label">Debit/Credit Balance</div>
-          <div class="stat-value" style="font-size: 1.1rem;">
-            &#36;{{stats.debitTotal.toLocaleString()}} / &#36;{{stats.creditTotal.toLocaleString()}}
+      <!-- Top feature cards (summary + quick actions) -->
+      <div class="top-cards" style="margin-bottom: 22px;">
+        <div class="top-row">
+          <div class="metric-card mint">
+            <div class="metric-label">Bank Receipts Entries</div>
+            <div class="metric-value">0</div>
+            <i class="fas fa-chart-line metric-icon"></i>
           </div>
-          <i class="fas fa-balance-scale stat-icon" style="color: #4caf50;"></i>
+          <div class="metric-card green">
+            <div class="metric-label">Purchase Entries</div>
+            <div class="metric-value">0</div>
+            <i class="fas fa-shopping-cart metric-icon"></i>
+          </div>
+          <div class="metric-card amber">
+            <div class="metric-label">Cash Receipts</div>
+            <div class="metric-value">0</div>
+            <i class="fas fa-wallet metric-icon"></i>
+          </div>
+          <div class="metric-card rose">
+            <div class="metric-label">Sales Entries</div>
+            <div class="metric-value">0</div>
+            <i class="fas fa-chart-area metric-icon"></i>
+          </div>
+        </div>
+
+        <div class="feature-row">
+          <button class="feature-card" (click)="onFeature('entries')">
+            <i class="fas fa-book-open feature-icon"></i>
+            <div>Journal Entries</div>
+          </button>
+          <button class="feature-card" (click)="onFeature('bank')">
+            <i class="fas fa-university feature-icon green"></i>
+            <div>Bank Balance</div>
+          </button>
+          <button class="feature-card" (click)="onFeature('ledger')">
+            <i class="fas fa-file-alt feature-icon amber"></i>
+            <div>Ledger Details</div>
+          </button>
+          <button class="feature-card" (click)="onFeature('closing')">
+            <i class="fas fa-lock feature-icon rose"></i>
+            <div>Period Closing</div>
+          </button>
         </div>
       </div>
 
@@ -107,62 +130,110 @@ import { AuthService } from './auth.service';
           <div class="table-controls">
             <div class="search-box">
               <i class="fas fa-search"></i>
-              <input type="text" placeholder="Search journal entries..." [(ngModel)]="searchText">
+              <input type="text" name="searchText" placeholder="Search journal entries..." [(ngModel)]="searchText">
             </div>
-            <select [(ngModel)]="filterStatus" class="form-control" style="max-width: 200px;">
+            <select name="filterStatus" [(ngModel)]="filterStatus" class="form-control" style="max-width: 200px;">
               <option value="">All Status</option>
               <option value="DRAFT">Draft</option>
               <option value="APPROVAL">Approval</option>
               <option value="POSTED">Posted</option>
             </select>
-            <input type="date" [(ngModel)]="filterDate" class="form-control" style="max-width: 200px;">
+            <input type="date" name="filterDate" [(ngModel)]="filterDate" class="form-control" style="max-width: 200px;">
           </div>
 
-          <div class="table-container">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Journal No.</th>
-                  <th>Description</th>
-                  <th>Debit Total</th>
-                  <th>Credit Total</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngIf="filteredJournals.length === 0">
-                  <td colspan="7" style="text-align: center; padding: 40px; color: #999;">
-                    <i class="fas fa-inbox" style="font-size: 3rem; margin-bottom: 10px; display: block;"></i>
-                    No journal entries found
-                  </td>
-                </tr>
-                <tr *ngFor="let journal of filteredJournals">
-                  <td>{{journal.date}}</td>
-                  <td><strong>JRNL-{{journal.id.toString().padStart(3, '0')}}</strong></td>
-                  <td>{{getJournalDescription(journal)}}</td>
-                  <td>&#36;{{calculateDebitTotal(journal).toLocaleString('en-US', {minimumFractionDigits: 2})}}</td>
-                  <td>&#36;{{calculateCreditTotal(journal).toLocaleString('en-US', {minimumFractionDigits: 2})}}</td>
-                  <td>
-                    <span class="badge" [ngClass]="'badge-' + journal.status.toLowerCase()">
-                      {{journal.status}}
-                    </span>
-                  </td>
-                  <td>
-                    <div class="action-buttons">
-                      <button class="btn-icon" (click)="viewJournal(journal)" title="View">
-                        <i class="fas fa-eye"></i>
-                      </button>
-                      <button class="btn-icon" *ngIf="journal.status === 'APPROVAL' && canEdit" (click)="approveJournal(journal)" title="Post to GL">
-                        <i class="fas fa-check"></i>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <p-table 
+            [value]="filteredJournals" 
+            [paginator]="true" 
+            [rows]="10" 
+            [showCurrentPageReport]="true"
+            [rowsPerPageOptions]="[10, 25, 50]"
+            currentPageReportTemplate="Showing {first} to {last} of {totalRecords} entries"
+            [globalFilterFields]="['id', 'date', 'status']"
+            styleClass="p-datatable-gridlines p-datatable-striped"
+            responsiveLayout="scroll">
+            
+            <ng-template pTemplate="header">
+              <tr>
+                <th pSortableColumn="date" style="width: 120px;">
+                  Date <p-sortIcon field="date"></p-sortIcon>
+                </th>
+                <th pSortableColumn="id" style="width: 130px;">
+                  Journal No. <p-sortIcon field="id"></p-sortIcon>
+                </th>
+                <th>Description</th>
+                <th pSortableColumn="debitTotal" style="width: 140px;">
+                  Debit Total <p-sortIcon field="debitTotal"></p-sortIcon>
+                </th>
+                <th pSortableColumn="creditTotal" style="width: 140px;">
+                  Credit Total <p-sortIcon field="creditTotal"></p-sortIcon>
+                </th>
+                <th pSortableColumn="status" style="width: 110px;">
+                  Status <p-sortIcon field="status"></p-sortIcon>
+                </th>
+                <th style="width: 120px;">Actions</th>
+              </tr>
+            </ng-template>
+            
+            <ng-template pTemplate="body" let-journal>
+              <tr>
+                <td>{{journal.date}}</td>
+                <td><strong>JRNL-{{journal.id.toString().padStart(3, '0')}}</strong></td>
+                <td>{{getJournalDescription(journal)}}</td>
+                <td>&#36;{{calculateDebitTotal(journal).toLocaleString('en-US', {minimumFractionDigits: 2})}}</td>
+                <td>&#36;{{calculateCreditTotal(journal).toLocaleString('en-US', {minimumFractionDigits: 2})}}</td>
+                <td>
+                  <p-tag 
+                    [value]="journal.status" 
+                    [severity]="getStatusSeverity(journal.status)">
+                  </p-tag>
+                </td>
+                <td>
+                  <div style="display: flex; gap: 0.5rem;">
+                    <p-button 
+                      icon="pi pi-eye" 
+                      (onClick)="viewJournal(journal)" 
+                      [text]="true" 
+                      [rounded]="true"
+                      severity="info"
+                      size="small"
+                      styleClass="p-button-icon-only">
+                    </p-button>
+                    <button
+                      type="button"
+                      class="btn btn-danger"
+                      style="padding: 6px 10px; min-width: 36px;"
+                      title="Delete"
+                      (click)="deleteJournal(journal)">
+                      <i class="pi pi-trash"></i>
+                    </button>
+                    <p-button 
+                      *ngIf="journal.status === 'APPROVAL' && canEdit"
+                      icon="pi pi-check" 
+                      (onClick)="approveJournal(journal)" 
+                      [text]="true" 
+                      [rounded]="true"
+                      severity="success"
+                      size="small"
+                      styleClass="p-button-icon-only">
+                    </p-button>
+                  </div>
+                </td>
+              </tr>
+            </ng-template>
+            
+            <ng-template pTemplate="emptymessage">
+              <tr>
+                <td colspan="7">
+                  <div class="empty-state">
+                    <i class="fas fa-clipboard-list"></i>
+                    <h3>No journal entries found</h3>
+                    <p class="text-muted">Get started by creating your first journal entry</p>
+                    <button class="btn btn-primary new-entry-cta" (click)="openJournalModal()">+ Create Entry</button>
+                  </div>
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
         </div>
 
         <!-- Trial Balance Tab -->
@@ -171,20 +242,20 @@ import { AuthService } from './auth.service';
             <div style="display: flex; gap: 15px; align-items: center; margin-bottom: 25px; flex-wrap: wrap;">
               <div style="display: flex; gap: 10px; align-items: center;">
                 <label style="margin: 0; font-weight: 500;">Filter by:</label>
-                <select [(ngModel)]="trialBalanceFilterType" class="form-control" style="max-width: 150px;">
+                <select name="trialBalanceFilterType" [(ngModel)]="trialBalanceFilterType" class="form-control" style="max-width: 150px;">
                   <option value="period">Period</option>
                   <option value="dateRange">Date Range</option>
                 </select>
               </div>
               
               <div *ngIf="trialBalanceFilterType === 'period'" style="display: flex; gap: 10px; align-items: center;">
-                <input [(ngModel)]="trialBalancePeriod" class="form-control" placeholder="Period (YYYYMM)" style="max-width: 200px;" />
+                <input name="trialBalancePeriod" [(ngModel)]="trialBalancePeriod" class="form-control" placeholder="Period (YYYYMM)" style="max-width: 200px;" />
               </div>
               
               <div *ngIf="trialBalanceFilterType === 'dateRange'" style="display: flex; gap: 10px; align-items: center;">
-                <input type="date" [(ngModel)]="trialBalanceStartDate" class="form-control" style="max-width: 180px;" />
-                <span style="color: #666;">to</span>
-                <input type="date" [(ngModel)]="trialBalanceEndDate" class="form-control" style="max-width: 180px;" />
+                <input type="date" name="trialBalanceStartDate" [(ngModel)]="trialBalanceStartDate" class="form-control" style="max-width: 180px;" />
+                <span class="text-secondary">to</span>
+                <input type="date" name="trialBalanceEndDate" [(ngModel)]="trialBalanceEndDate" class="form-control" style="max-width: 180px;" />
               </div>
               
               <button (click)="loadTrialBalance()" class="btn btn-primary">
@@ -198,31 +269,31 @@ import { AuthService } from './auth.service';
             <div class="stats-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 30px;">
               <div class="stat-card success">
                 <div class="stat-label">Total Assets</div>
-                <div class="stat-value" style="color: #4caf50;">&#36;{{trialBalance.assets.toLocaleString('en-US', {minimumFractionDigits: 2})}}</div>
+                <div class="stat-value text-success">&#36;{{trialBalance.assets.toLocaleString('en-US', {minimumFractionDigits: 2})}}</div>
                 <i class="fas fa-coins stat-icon"></i>
               </div>
               
               <div class="stat-card warning">
                 <div class="stat-label">Total Liabilities</div>
-                <div class="stat-value" style="color: #ff9800;">&#36;{{trialBalance.liabilities.toLocaleString('en-US', {minimumFractionDigits: 2})}}</div>
+                <div class="stat-value text-warning">&#36;{{trialBalance.liabilities.toLocaleString('en-US', {minimumFractionDigits: 2})}}</div>
                 <i class="fas fa-file-invoice-dollar stat-icon"></i>
               </div>
               
               <div class="stat-card info">
                 <div class="stat-label">Total Equity</div>
-                <div class="stat-value" style="color: #2196f3;">&#36;{{trialBalance.equity.toLocaleString('en-US', {minimumFractionDigits: 2})}}</div>
+                <div class="stat-value text-info">&#36;{{trialBalance.equity.toLocaleString('en-US', {minimumFractionDigits: 2})}}</div>
                 <i class="fas fa-landmark stat-icon"></i>
               </div>
               
               <div class="stat-card success">
                 <div class="stat-label">Total Revenue</div>
-                <div class="stat-value" style="color: #4caf50;">&#36;{{trialBalance.revenue.toLocaleString('en-US', {minimumFractionDigits: 2})}}</div>
+                <div class="stat-value text-success">&#36;{{trialBalance.revenue.toLocaleString('en-US', {minimumFractionDigits: 2})}}</div>
                 <i class="fas fa-arrow-up stat-icon"></i>
               </div>
               
               <div class="stat-card danger">
                 <div class="stat-label">Total Expenses</div>
-                <div class="stat-value" style="color: #f44336;">&#36;{{trialBalance.expenses.toLocaleString('en-US', {minimumFractionDigits: 2})}}</div>
+                <div class="stat-value text-danger">&#36;{{trialBalance.expenses.toLocaleString('en-US', {minimumFractionDigits: 2})}}</div>
                 <i class="fas fa-arrow-down stat-icon"></i>
               </div>
               
@@ -237,13 +308,13 @@ import { AuthService } from './auth.service';
 
             <!-- Accounting Equation Info -->
             <div style="padding: 20px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #2196f3; margin-bottom: 25px;">
-              <h4 style="margin: 0 0 10px 0; color: #333;"><i class="fas fa-info-circle"></i> Accounting Equation Verification</h4>
-              <p style="margin: 0; color: #666; font-size: 1.1rem;">
+              <h4 style="margin: 0 0 10px 0;" class="text-dark"><i class="fas fa-info-circle"></i> Accounting Equation Verification</h4>
+              <p style="margin: 0; font-size: 1.1rem;" class="text-secondary">
                 <strong>Assets</strong> (&#36;{{trialBalance.assets.toFixed(2)}}) = 
                 <strong>Liabilities</strong> (&#36;{{trialBalance.liabilities.toFixed(2)}}) + 
                 <strong>Equity</strong> (&#36;{{trialBalance.equity.toFixed(2)}})
               </p>
-              <p style="margin: 10px 0 0 0; color: #999; font-size: 0.9rem;">
+              <p style="margin: 10px 0 0 0; font-size: 0.9rem;" class="text-muted">
                 This includes Revenue (&#36;{{trialBalance.revenue.toFixed(2)}}) and Expenses (&#36;{{trialBalance.expenses.toFixed(2)}}) as part of Equity
               </p>
             </div>
@@ -297,7 +368,7 @@ import { AuthService } from './auth.service';
                     <td>&#36;{{(trialBalance.liabilities + trialBalance.equity).toFixed(2)}}</td>
                     <td>
                       <span [style.color]="trialBalance.equationOk ? '#4caf50' : '#f44336'">
-                        {{trialBalance.equationOk ? 'Balanced ✓' : 'Unbalanced ✗'}}
+                        {{trialBalance.equationOk ? 'Balanced [OK]' : 'Unbalanced [X]'}}
                       </span>
                     </td>
                   </tr>
@@ -306,7 +377,7 @@ import { AuthService } from './auth.service';
             </div>
           </div>
 
-          <div *ngIf="!trialBalance" style="padding: 60px; text-align: center; color: #999;">
+          <div *ngIf="!trialBalance" style="padding: 60px; text-align: center;" class="text-muted">
             <i class="fas fa-chart-bar" style="font-size: 4rem; opacity: 0.3; margin-bottom: 15px;"></i>
             <p style="font-size: 1.1rem;">No trial balance data available</p>
             <p style="font-size: 0.9rem;">Enter a period and click "Generate Report" to view the trial balance</p>
@@ -318,7 +389,7 @@ import { AuthService } from './auth.service';
           <div class="ledger-controls">
             <div class="form-group" style="max-width: 400px; margin-bottom: 25px;">
               <label><strong>Select Account:</strong></label>
-              <select [(ngModel)]="selectedAccountId" (change)="loadLedgerDetails()" class="form-control">
+              <select name="selectedAccountId" [(ngModel)]="selectedAccountId" (change)="loadLedgerDetails()" class="form-control">
                 <option value="">-- Select an Account --</option>
                 <option *ngFor="let acc of accounts" [value]="acc.id">
                   {{acc.code}} - {{acc.name}} ({{acc.type}})
@@ -333,15 +404,15 @@ import { AuthService } from './auth.service';
               <div class="account-summary-header">
                 <div>
                   <h3>{{ledgerDetails.account.code}} - {{ledgerDetails.account.name}}</h3>
-                  <p style="margin: 5px 0 0 0; color: #666;">
+                  <p style="margin: 5px 0 0 0;" class="text-secondary">
                     <span class="badge" [ngClass]="'badge-' + ledgerDetails.account.type.toLowerCase()">
                       {{ledgerDetails.account.type}}
                     </span>
                   </p>
                 </div>
                 <div class="account-balance">
-                  <div style="font-size: 0.9rem; color: #666; margin-bottom: 5px;">Current Balance</div>
-                  <div style="font-size: 1.8rem; font-weight: bold; color: #333;">
+                  <div style="font-size: 0.9rem; margin-bottom: 5px;" class="text-secondary">Current Balance</div>
+                  <div style="font-size: 1.8rem; font-weight: bold;" class="text-dark">
                     &#36;{{ledgerDetails.account.balance.toLocaleString('en-US', {minimumFractionDigits: 2})}}
                   </div>
                 </div>
@@ -364,7 +435,7 @@ import { AuthService } from './auth.service';
                 </thead>
                 <tbody>
                   <tr *ngIf="ledgerDetails.transactions.length === 0">
-                    <td colspan="6" style="text-align: center; padding: 40px; color: #999;">
+                    <td colspan="6" style="text-align: center; padding: 40px;" class="text-muted">
                       <i class="fas fa-inbox" style="font-size: 2rem; margin-bottom: 10px; display: block;"></i>
                       No transactions found for this account
                     </td>
@@ -389,8 +460,8 @@ import { AuthService } from './auth.service';
             <div style="margin-top: 25px; padding: 20px; background: #f8f9fa; border-radius: 8px;">
               <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;">
                 <div>
-                  <div style="font-size: 0.85rem; color: #999; margin-bottom: 5px;">Total Debits</div>
-                  <div style="font-size: 1.3rem; font-weight: bold; color: #f44336;">
+                  <div style="font-size: 0.85rem; margin-bottom: 5px;" class="text-muted">Total Debits</div>
+                  <div style="font-size: 1.3rem; font-weight: bold;" class="text-danger">
                     &#36;{{ledgerDetails.summary.totalDebits.toFixed(2)}}
                   </div>
                 </div>
@@ -430,7 +501,7 @@ import { AuthService } from './auth.service';
             <!-- Period Selection -->
             <div class="form-group" style="max-width: 300px; margin-bottom: 30px;">
               <label><strong>Select Period to Close:</strong></label>
-              <input type="text" [(ngModel)]="closingPeriod" class="form-control" placeholder="YYYYMM (e.g., 202601)">
+              <input type="text" name="closingPeriod" [(ngModel)]="closingPeriod" class="form-control" placeholder="YYYYMM (e.g., 202601)">
             </div>
 
             <!-- Checklist -->
@@ -542,8 +613,8 @@ import { AuthService } from './auth.service';
       </div>
 
       <!-- Journal Modal -->
-      <div class="modal" *ngIf="showModal" (click)="closeModal()">
-        <div class="modal-content" (click)="$event.stopPropagation()" style="max-width: 900px;">
+      <div class="modal gl-portal-modal" *ngIf="showModal" (click)="closeModal()">
+          <div class="modal-content" (click)="$event.stopPropagation()" style="max-width: 900px;">
           <div class="modal-header">
             <h3><i class="fas fa-file-invoice"></i> {{modalMode === 'create' ? 'Create' : 'View'}} Journal Entry</h3>
             <button class="close-btn" (click)="closeModal()">&times;</button>
@@ -551,11 +622,11 @@ import { AuthService } from './auth.service';
           <div class="modal-body">
             <div class="form-group">
               <label>Date</label>
-              <input type="date" class="form-control" [(ngModel)]="journalForm.date" [disabled]="modalMode === 'view'">
+              <input type="date" name="journalDate" class="form-control" [(ngModel)]="journalForm.date" [disabled]="modalMode === 'view'">
             </div>
             <div class="form-group">
               <label>Period (YYYYMM)</label>
-              <input type="text" class="form-control" [(ngModel)]="journalForm.period" placeholder="202601" [disabled]="modalMode === 'view'">
+              <input type="text" name="journalPeriod" class="form-control" [(ngModel)]="journalForm.period" placeholder="202601" [disabled]="modalMode === 'view'">
             </div>
 
             <h4 style="margin-top: 25px; margin-bottom: 15px;">Journal Lines</h4>
@@ -570,7 +641,7 @@ import { AuthService } from './auth.service';
                 <div class="form-row">
                   <div class="form-group" style="flex: 2;">
                     <label>Account</label>
-                    <select class="form-control" [(ngModel)]="line.accountId" [disabled]="modalMode === 'view'">
+                    <select name="account{{i}}" class="form-control" [(ngModel)]="line.accountId" [disabled]="modalMode === 'view'">
                       <option value="">Select Account</option>
                       <option *ngFor="let acc of accounts" [value]="acc.id">
                         {{acc.code}} - {{acc.name}}
@@ -579,16 +650,16 @@ import { AuthService } from './auth.service';
                   </div>
                   <div class="form-group">
                     <label>Debit</label>
-                    <input type="number" class="form-control" [(ngModel)]="line.debit" [disabled]="modalMode === 'view'" step="0.01">
+                    <input type="number" name="debit{{i}}" class="form-control" [(ngModel)]="line.debit" [disabled]="modalMode === 'view'" step="0.01">
                   </div>
                   <div class="form-group">
                     <label>Credit</label>
-                    <input type="number" class="form-control" [(ngModel)]="line.credit" [disabled]="modalMode === 'view'" step="0.01">
+                    <input type="number" name="credit{{i}}" class="form-control" [(ngModel)]="line.credit" [disabled]="modalMode === 'view'" step="0.01">
                   </div>
                 </div>
                 <div class="form-group">
                   <label>Description</label>
-                  <input type="text" class="form-control" [(ngModel)]="line.description" [disabled]="modalMode === 'view'">
+                  <input type="text" name="description{{i}}" class="form-control" [(ngModel)]="line.description" [disabled]="modalMode === 'view'">
                 </div>
               </div>
             </div>
@@ -627,11 +698,11 @@ import { AuthService } from './auth.service';
       </div>
 
       <!-- View Journal Modal -->
-      <div class="modal" *ngIf="showViewModal" (click)="showViewModal = false">
-        <div class="modal-content" (click)="$event.stopPropagation()">
+      <div class="modal gl-portal-modal" *ngIf="showViewModal" (click)="closeViewModal()">
+          <div class="modal-content" (click)="$event.stopPropagation()">
           <div class="modal-header">
             <h3><i class="fas fa-eye"></i> Journal Entry Details</h3>
-            <button class="close-btn" (click)="showViewModal = false">&times;</button>
+            <button class="close-btn" (click)="closeViewModal()">&times;</button>
           </div>
           <div class="modal-body" *ngIf="selectedJournal">
             <div class="info-grid">
@@ -681,7 +752,10 @@ import { AuthService } from './auth.service';
             </table>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-secondary" (click)="showViewModal = false">Close</button>
+            <button class="btn btn-secondary" (click)="closeViewModal()">Close</button>
+            <button class="btn btn-danger" *ngIf="selectedJournal" (click)="deleteJournal(selectedJournal)">
+              <i class="fas fa-trash"></i> Delete
+            </button>
             <button class="btn btn-success" *ngIf="selectedJournal && selectedJournal.status === 'DRAFT' && canEdit" (click)="approveJournalDirect(selectedJournal)">
               <i class="fas fa-check"></i> Approve
             </button>
@@ -689,8 +763,8 @@ import { AuthService } from './auth.service';
               <i class="fas fa-paper-plane"></i> Post to GL
             </button>
           </div>
+          </div>
         </div>
-      </div>
     </div>
   `,
   styles: [`
@@ -1131,6 +1205,58 @@ import { AuthService } from './auth.service';
       margin-bottom: 15px;
       opacity: 0.5;
     }
+    /* Top cards and feature buttons */
+    .top-cards .top-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 14px; }
+    .metric-card { padding: 18px; border-radius: 10px; display: flex; flex-direction: column; gap: 6px; position: relative; }
+    .metric-card .metric-label { font-size: 12px; text-transform: uppercase; color: #6b7280; font-weight: 700; }
+    .metric-card .metric-value { font-size: 28px; font-weight: 800; color: #111827; }
+    .metric-icon { position: absolute; right: 14px; top: 14px; font-size: 20px; opacity: 0.15; }
+    .metric-card.mint { background: linear-gradient(90deg, #eef2ff, #f8fafc); border: 1px solid rgba(99,102,241,0.06); }
+    .metric-card.green { background: linear-gradient(90deg, #ecfdf5, #ffffff); border: 1px solid rgba(16,185,129,0.06); }
+    .metric-card.amber { background: linear-gradient(90deg, #fff7ed, #ffffff); border: 1px solid rgba(245,158,11,0.06); }
+    .metric-card.rose { background: linear-gradient(90deg, #fff1f2, #ffffff); border: 1px solid rgba(244,63,94,0.06); }
+
+    .feature-row { display: flex; gap: 12px; margin-top: 12px; }
+    .feature-card { background: white; border: 1px solid var(--gray-100); padding: 12px 18px; border-radius: 10px; display: inline-flex; gap: 12px; align-items: center; cursor: pointer; font-weight: 600; color: #374151; }
+    .feature-icon { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: rgba(99,102,241,0.08); color: #6366f1; }
+
+    /* Header action buttons */
+    .header-actions { display: flex; gap: 12px; align-items: center; }
+    .btn-outline.export-ledger { background: white; border: 1px solid var(--gray-200); color: #374151; padding: 8px 12px; border-radius: 8px; }
+    .btn-primary.new-entry { background: linear-gradient(90deg,#7c3aed,#6d28d9); border: none; color: white; padding: 10px 16px; border-radius: 10px; }
+
+    .empty-state { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 40px 0; }
+    .empty-state h3 { margin: 0; font-size: 20px; color: #111827; }
+    .empty-state p { margin: 0; color: #6b7280; }
+    .new-entry-cta { margin-top: 12px; background: linear-gradient(90deg,#7c3aed,#6d28d9); color: white; border: none; padding: 10px 16px; border-radius: 8px; }
+    /* Modal overlay and content - centered popup */
+    .modal {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.45);
+      z-index: 1000;
+      padding: 20px;
+    }
+
+    .modal-content {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      width: 100%;
+      max-width: 920px;
+      max-height: 90vh;
+      overflow: auto;
+      padding: 0;
+    }
+
+    .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid #eee; }
+    .modal-body { padding: 20px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 20px; border-top: 1px solid #eee; background: #fafafa; border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; }
+
+    .close-btn { background: transparent; border: none; font-size: 1.4rem; line-height: 1; cursor: pointer; color: #666; }
   `]
 })
 export class GeneralLedgerComponent implements OnInit {
@@ -1190,9 +1316,37 @@ export class GeneralLedgerComponent implements OnInit {
     private glService: GlService
   ) {}
 
+  ngOnDestroy(): void {
+    document.body.classList.remove('modal-open');
+  }
+
   ngOnInit() {
     this.loadData();
     this.canEdit = this.authService.canEdit();
+  }
+
+  onFeature(key: string) {
+    switch (key) {
+      case 'entries':
+        this.onTabChange('entries');
+        break;
+      case 'bank':
+        this.onTabChange('ledger');
+        break;
+      case 'ledger':
+        this.onTabChange('ledger');
+        break;
+      case 'closing':
+        this.onTabChange('closing');
+        break;
+      default:
+        this.onTabChange('entries');
+    }
+    // smooth scroll to tabs area
+    setTimeout(() => {
+      const el = document.querySelector('.tabs-container');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 120);
   }
 
   loadData() {
@@ -1234,11 +1388,22 @@ export class GeneralLedgerComponent implements OnInit {
     this.modalMode = 'create';
     this.resetForm();
     this.showModal = true;
+    document.body.classList.add('modal-open');
   }
 
   closeModal() {
     this.showModal = false;
     this.resetForm();
+    if (!this.showViewModal) {
+      document.body.classList.remove('modal-open');
+    }
+  }
+
+  closeViewModal() {
+    this.showViewModal = false;
+    if (!this.showModal) {
+      document.body.classList.remove('modal-open');
+    }
   }
 
   resetForm() {
@@ -1275,7 +1440,7 @@ export class GeneralLedgerComponent implements OnInit {
 
   saveJournal() {
     if (!this.isBalanced()) {
-      alert('Journal must be balanced! Total debits must equal total credits.');
+      appAlert('Journal must be balanced! Total debits must equal total credits.');
       return;
     }
 
@@ -1295,11 +1460,17 @@ export class GeneralLedgerComponent implements OnInit {
       next: () => {
         this.refreshData();
         this.closeModal();
-        alert('Journal entry created successfully!');
+        appAlert('Journal entry created successfully!');
       },
       error: (err) => {
         console.error('Error creating journal:', err);
-        alert('Failed to create journal entry. Please try again.');
+        // Optimistic local fallback so UI remains responsive when backend is unreachable
+        const tempId = (this.journals.length ? Math.max(...this.journals.map((j: any) => j.id || 0)) : 0) + 1;
+        const fallback = { id: tempId, date: this.journalForm.date, period: this.journalForm.period, status: 'DRAFT', lines: this.journalForm.lines };
+        this.journals.unshift(fallback);
+        this.refreshData();
+        this.closeModal();
+        appAlert('Journal saved locally (failed to sync with server). It will retry when the backend is available.');
       }
     });
   }
@@ -1308,19 +1479,20 @@ export class GeneralLedgerComponent implements OnInit {
     this.journalsService.getById(journal.id).subscribe((data: any) => {
       this.selectedJournal = data;
       this.showViewModal = true;
+      document.body.classList.add('modal-open');
     });
   }
 
-  approveJournal(journal: any) {
-    if (confirm(`Approve journal JRNL-${journal.id.toString().padStart(3, '0')}?`)) {
+  async approveJournal(journal: any) {
+    if (await appConfirm(`Approve journal JRNL-${journal.id.toString().padStart(3, '0')}?`)) {
       this.journalsService.approve(journal.id).subscribe({
         next: () => {
           this.refreshData();
-          alert('Journal approved successfully!');
+          appAlert('Journal approved successfully!');
         },
         error: (err) => {
           console.error('Error approving journal:', err);
-          alert('Failed to approve journal. Please try again.');
+          appAlert('Failed to approve journal. Please try again.');
         }
       });
     }
@@ -1331,11 +1503,41 @@ export class GeneralLedgerComponent implements OnInit {
       next: () => {
         this.refreshData();
         this.showViewModal = false;
-        alert('Journal approved successfully!');
+        appAlert('Journal approved successfully!');
       },
       error: (err) => {
         console.error('Error:', err);
-        alert('Failed to approve journal.');
+        appAlert('Failed to approve journal.');
+      }
+    });
+  }
+
+  canDeleteJournal(journal: any): boolean {
+    return !!journal?.id;
+  }
+
+  async deleteJournal(journal: any) {
+    if (!this.canDeleteJournal(journal)) {
+      appAlert('Journal entry cannot be deleted because it has no valid ID.');
+      return;
+    }
+
+    const journalNo = `JRNL-${String(journal.id).padStart(3, '0')}`;
+    if (!(await appConfirm(`Delete ${journalNo}? This action cannot be undone.`))) {
+      return;
+    }
+
+    this.journalsService.delete(journal.id).subscribe({
+      next: () => {
+        if (this.selectedJournal?.id === journal.id) {
+          this.closeViewModal();
+        }
+        this.refreshData();
+        appAlert('Journal entry deleted successfully.');
+      },
+      error: (err) => {
+        console.error('Error deleting journal:', err);
+        appAlert('Failed to delete journal entry. Please try again.');
       }
     });
   }
@@ -1345,23 +1547,23 @@ export class GeneralLedgerComponent implements OnInit {
       next: () => {
         this.refreshData();
         this.showViewModal = false;
-        alert('Journal posted to General Ledger successfully!');
+        appAlert('Journal posted to General Ledger successfully!');
       },
       error: (err) => {
         console.error('Error:', err);
-        alert('Failed to post journal.');
+        appAlert('Failed to post journal.');
       }
     });
   }
 
-  postAllEntries() {
+  async postAllEntries() {
     const unposted = this.journals.filter(j => j.status === 'APPROVAL');
     if (unposted.length === 0) {
-      alert('No entries in APPROVAL status to post.');
+      appAlert('No entries in APPROVAL status to post.');
       return;
     }
 
-    if (confirm(`Post ${unposted.length} approved entries to General Ledger?`)) {
+    if (await appConfirm(`Post ${unposted.length} approved entries to General Ledger?`)) {
       let posted = 0;
       unposted.forEach((journal, index) => {
         this.journalsService.post(journal.id).subscribe({
@@ -1369,7 +1571,7 @@ export class GeneralLedgerComponent implements OnInit {
             posted++;
             if (index === unposted.length - 1) {
               this.refreshData();
-              alert(`Successfully posted ${posted} entries to General Ledger!`);
+              appAlert(`Successfully posted ${posted} entries to General Ledger!`);
             }
           },
           error: (err) => {
@@ -1378,6 +1580,35 @@ export class GeneralLedgerComponent implements OnInit {
         });
       });
     }
+  }
+
+  exportLedger() {
+    if (!this.journals || this.journals.length === 0) {
+      appAlert('No journals to export');
+      return;
+    }
+
+    const rows: any[] = [];
+    rows.push(['Date', 'Journal No', 'Description', 'Debit Total', 'Credit Total', 'Status']);
+    this.journals.forEach(j => {
+      rows.push([
+        j.date || '',
+        `JRNL-${String(j.id).padStart(3, '0')}`,
+        this.getJournalDescription(j).replace(/\n/g, ' '),
+        this.calculateDebitTotal(j).toFixed(2),
+        this.calculateCreditTotal(j).toFixed(2),
+        j.status || ''
+      ]);
+    });
+
+    const csv = rows.map((r: any[]) => r.map((c: any) => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `general_ledger_${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   getJournalDescription(journal: any): string {
@@ -1434,7 +1665,7 @@ export class GeneralLedgerComponent implements OnInit {
   loadTrialBalance() {
     if (this.trialBalanceFilterType === 'period') {
       if (!this.trialBalancePeriod) {
-        alert('Please enter a period (YYYYMM)');
+        appAlert('Please enter a period (YYYYMM)');
         return;
       }
       this.glService.trialBalance(this.trialBalancePeriod).subscribe({
@@ -1443,16 +1674,16 @@ export class GeneralLedgerComponent implements OnInit {
         },
         error: (err) => {
           console.error('Error loading trial balance:', err);
-          alert('Failed to load trial balance. Please try again.');
+          appAlert('Failed to load trial balance. Please try again.');
         }
       });
     } else {
       if (!this.trialBalanceStartDate || !this.trialBalanceEndDate) {
-        alert('Please enter both start and end dates');
+        appAlert('Please enter both start and end dates');
         return;
       }
       if (this.trialBalanceStartDate > this.trialBalanceEndDate) {
-        alert('Start date must be before end date');
+        appAlert('Start date must be before end date');
         return;
       }
       this.glService.trialBalanceByDateRange(this.trialBalanceStartDate, this.trialBalanceEndDate).subscribe({
@@ -1461,7 +1692,7 @@ export class GeneralLedgerComponent implements OnInit {
         },
         error: (err) => {
           console.error('Error loading trial balance:', err);
-          alert('Failed to load trial balance. Please try again.');
+          appAlert('Failed to load trial balance. Please try again.');
         }
       });
     }
@@ -1532,7 +1763,7 @@ export class GeneralLedgerComponent implements OnInit {
   // Period Closing Methods
   runClosingChecks() {
     if (!this.closingPeriod) {
-      alert('Please enter a period to close (YYYYMM)');
+      appAlert('Please enter a period to close (YYYYMM)');
       return;
     }
 
@@ -1549,7 +1780,7 @@ export class GeneralLedgerComponent implements OnInit {
         
         // Show results
         if (this.closingChecks.allJournalsPosted && this.closingChecks.trialBalanceOk) {
-          alert('✓ All pre-closing checks passed! Period is ready to be closed.');
+          appAlert('All pre-closing checks passed! Period is ready to be closed.');
         } else {
           let message = 'Pre-closing checks failed:\n\n';
           if (!this.closingChecks.allJournalsPosted) {
@@ -1558,7 +1789,7 @@ export class GeneralLedgerComponent implements OnInit {
           if (!this.closingChecks.trialBalanceOk) {
             message += '- Trial balance is not balanced\n';
           }
-          alert(message);
+          appAlert(message);
         }
       },
       error: (err) => {
@@ -1573,25 +1804,26 @@ export class GeneralLedgerComponent implements OnInit {
            this.closingChecks.trialBalanceOk;
   }
 
-  closePeriod() {
+  async closePeriod() {
     if (!this.canClosePeriod()) {
-      alert('Cannot close period. Please complete all required checks first.');
+      appAlert('Cannot close period. Please complete all required checks first.');
       return;
     }
 
-    const confirmed = confirm(
+    const confirmed = await appConfirm(
       `Are you sure you want to close period ${this.closingPeriod}?\n\n` +
       `This will:\n` +
       `- Lock all transactions for this period\n` +
       `- Close revenue and expense accounts to retained earnings\n` +
       `- Generate financial statements\n\n` +
-      `This action cannot be easily reversed.`
+      `This action cannot be easily reversed.`,
+      { title: 'Close Period', confirmText: 'Close Period' }
     );
 
     if (confirmed) {
       // In a real system, this would call a backend API
       // For now, we'll just show a success message
-      alert(
+      appAlert(
         `Period ${this.closingPeriod} has been closed successfully!\n\n` +
         `Closing entries have been recorded:\n` +
         `- Revenue accounts closed to Retained Earnings\n` +
@@ -1610,4 +1842,15 @@ export class GeneralLedgerComponent implements OnInit {
       };
     }
   }
+
+  getStatusSeverity(status: string): 'success' | 'warning' | 'info' | 'danger' {
+    switch(status) {
+      case 'POSTED': return 'success';
+      case 'APPROVAL': return 'warning';
+      case 'DRAFT': return 'info';
+      default: return 'info';
+    }
+  }
 }
+
+

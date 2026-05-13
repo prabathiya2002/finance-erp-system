@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/ar")
@@ -26,7 +27,7 @@ public class ARController {
     }
 
     @GetMapping("/invoices/{id}")
-    public ResponseEntity<ARInvoice> getInvoiceById(@PathVariable("id") Long id) {
+    public ResponseEntity<ARInvoice> getInvoiceById(@PathVariable("id") String id) {
         try {
             return ResponseEntity.ok(arService.getInvoiceById(id));
         } catch (RuntimeException e) {
@@ -45,7 +46,7 @@ public class ARController {
     }
 
     @PutMapping("/invoices/{id}")
-    public ResponseEntity<ARInvoice> updateInvoice(@PathVariable("id") Long id, @RequestBody ARInvoice invoice) {
+    public ResponseEntity<ARInvoice> updateInvoice(@PathVariable("id") String id, @RequestBody ARInvoice invoice) {
         try {
             ARInvoice updated = arService.updateInvoice(id, invoice);
             return ResponseEntity.ok(updated);
@@ -55,14 +56,29 @@ public class ARController {
     }
 
     @DeleteMapping("/invoices/{id}")
-    public ResponseEntity<Void> deleteInvoice(@PathVariable("id") Long id) {
-        arService.deleteInvoice(id);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<Void> deleteInvoice(@PathVariable("id") String id) {
+        try {
+            arService.deleteInvoice(id);
+            return ResponseEntity.noContent().build();
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    @PostMapping("/invoices/{id}/reverse")
+    public ResponseEntity<?> reverseInvoice(@PathVariable("id") String id, @RequestBody(required = false) Map<String, String> request) {
+        try {
+            String reason = request != null ? request.get("reason") : null;
+            ARInvoice reversed = arService.reverseInvoice(id, reason);
+            return ResponseEntity.ok(reversed);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
     }
 
     // Invoice with items endpoints
     @GetMapping("/invoices/{id}/with-items")
-    public ResponseEntity<ARInvoiceDTO> getInvoiceWithItems(@PathVariable("id") Long id) {
+    public ResponseEntity<ARInvoiceDTO> getInvoiceWithItems(@PathVariable("id") String id) {
         try {
             return ResponseEntity.ok(arService.getInvoiceWithItems(id));
         } catch (RuntimeException e) {
@@ -81,7 +97,7 @@ public class ARController {
     }
 
     @PutMapping("/invoices/{id}/with-items")
-    public ResponseEntity<ARInvoiceDTO> updateInvoiceWithItems(@PathVariable("id") Long id, @RequestBody ARInvoiceDTO invoiceDTO) {
+    public ResponseEntity<ARInvoiceDTO> updateInvoiceWithItems(@PathVariable("id") String id, @RequestBody ARInvoiceDTO invoiceDTO) {
         try {
             ARInvoiceDTO updated = arService.updateInvoiceWithItems(id, invoiceDTO);
             return ResponseEntity.ok(updated);
@@ -113,7 +129,7 @@ public class ARController {
     }
 
     @GetMapping("/customers/{id}")
-    public ResponseEntity<Customer> getCustomerById(@PathVariable("id") Long id) {
+    public ResponseEntity<Customer> getCustomerById(@PathVariable("id") String id) {
         try {
             return ResponseEntity.ok(arService.getCustomerById(id));
         } catch (RuntimeException e) {
@@ -128,7 +144,7 @@ public class ARController {
     }
 
     @PutMapping("/customers/{id}")
-    public ResponseEntity<Customer> updateCustomer(@PathVariable("id") Long id, @RequestBody Customer customer) {
+    public ResponseEntity<Customer> updateCustomer(@PathVariable("id") String id, @RequestBody Customer customer) {
         try {
             Customer updated = arService.updateCustomer(id, customer);
             return ResponseEntity.ok(updated);
@@ -138,7 +154,7 @@ public class ARController {
     }
 
     @DeleteMapping("/customers/{id}")
-    public ResponseEntity<Void> deleteCustomer(@PathVariable("id") Long id) {
+    public ResponseEntity<Void> deleteCustomer(@PathVariable("id") String id) {
         arService.deleteCustomer(id);
         return ResponseEntity.noContent().build();
     }

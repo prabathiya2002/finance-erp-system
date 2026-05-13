@@ -20,14 +20,34 @@ public class PostingService {
         if (opt.isEmpty()) return;
         Account acct = opt.get();
         AccountType type = acct.getType();
-        BigDecimal balance = acct.getBalance();
+        BigDecimal balance = safe(acct.getBalance());
         BigDecimal newBalance;
         if (type == AccountType.ASSET || type == AccountType.EXPENSE) {
-            newBalance = balance.add(line.getDebit()).subtract(line.getCredit());
+            newBalance = balance.add(safe(line.getDebit())).subtract(safe(line.getCredit()));
         } else {
-            newBalance = balance.subtract(line.getDebit()).add(line.getCredit());
+            newBalance = balance.subtract(safe(line.getDebit())).add(safe(line.getCredit()));
         }
         acct.setBalance(newBalance);
         accounts.save(acct);
+    }
+
+    public void reverseLineFromAccount(JournalLine line) {
+        Optional<Account> opt = accounts.findById(line.getAccountId());
+        if (opt.isEmpty()) return;
+        Account acct = opt.get();
+        AccountType type = acct.getType();
+        BigDecimal balance = safe(acct.getBalance());
+        BigDecimal newBalance;
+        if (type == AccountType.ASSET || type == AccountType.EXPENSE) {
+            newBalance = balance.subtract(safe(line.getDebit())).add(safe(line.getCredit()));
+        } else {
+            newBalance = balance.add(safe(line.getDebit())).subtract(safe(line.getCredit()));
+        }
+        acct.setBalance(newBalance);
+        accounts.save(acct);
+    }
+
+    private BigDecimal safe(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 }

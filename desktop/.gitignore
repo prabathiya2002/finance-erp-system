@@ -1,0 +1,10 @@
+# Electron packaging output
+app/
+dist/
+dist-*/
+
+# Installed desktop dependencies
+node_modules/
+
+# Installer metadata
+*.blockmap

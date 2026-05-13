@@ -1,50 +1,33 @@
 package com.erp.finance.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.annotation.Id;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-@Entity
-@Table(name = "ap_invoices")
+@Document(collection = "ap_invoices")
 public class APInvoice {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
 
-    @Column(nullable = false)
-    private Long vendorId;
-
-    @Transient
+    private String vendorId;
     private String vendorName;
-
-    @Column(nullable = false, unique = true)
     private String invoiceNumber;
-
-    @Column(nullable = false)
     private LocalDate invoiceDate;
-
-    @Column(nullable = false)
     private LocalDate dueDate;
-
-    @Column(nullable = false)
     private BigDecimal amount;
-
-    @Column(length = 1000)
     private String description;
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
     private InvoiceStatus status = InvoiceStatus.PENDING;
 
     public enum InvoiceStatus {
-        PENDING, OVERDUE, PAID
+        PENDING, OVERDUE, PAID, REVERSED
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
 
-    public Long getVendorId() { return vendorId; }
-    public void setVendorId(Long vendorId) { this.vendorId = vendorId; }
+    public String getVendorId() { return vendorId; }
+    public void setVendorId(String vendorId) { this.vendorId = vendorId; }
 
     public String getVendorName() { return vendorName; }
     public void setVendorName(String vendorName) { this.vendorName = vendorName; }

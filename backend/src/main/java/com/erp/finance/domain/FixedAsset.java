@@ -1,61 +1,31 @@
 package com.erp.finance.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.annotation.Id;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-@Entity
-@Table(name = "fixed_assets")
+@Document(collection = "fixed_assets")
 public class FixedAsset {
     
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
     
-    @Column(nullable = false)
     private String assetName;
-    
-    @Column(nullable = false)
     private String assetCode;
-    
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
     private AssetCategory category;
-    
-    @Column(nullable = false)
     private LocalDate purchaseDate;
-    
-    @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal purchaseCost;
-    
-    @Column(precision = 15, scale = 2)
     private BigDecimal salvageValue = BigDecimal.ZERO;
-    
-    @Column(nullable = false)
     private Integer usefulLifeYears;
-    
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
     private DepreciationMethod depreciationMethod;
-    
-    @Column(precision = 15, scale = 2)
     private BigDecimal accumulatedDepreciation = BigDecimal.ZERO;
-    
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
     private AssetStatus status = AssetStatus.ACTIVE;
-    
     private LocalDate disposalDate;
-    
-    @Column(precision = 15, scale = 2)
     private BigDecimal disposalAmount;
-    
     private String location;
-    
     private String description;
-    
-    @Column(name = "account_id")
-    private Long accountId;  // Link to GL account
+    private String accountId;  // Link to GL account
     
     public enum AssetCategory {
         BUILDING,
@@ -81,11 +51,11 @@ public class FixedAsset {
     }
 
     // Getters and Setters
-    public Long getId() {
+    public String getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(String id) {
         this.id = id;
     }
 
@@ -201,11 +171,11 @@ public class FixedAsset {
         this.description = description;
     }
 
-    public Long getAccountId() {
+    public String getAccountId() {
         return accountId;
     }
 
-    public void setAccountId(Long accountId) {
+    public void setAccountId(String accountId) {
         this.accountId = accountId;
     }
 }

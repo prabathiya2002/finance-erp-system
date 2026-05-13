@@ -44,16 +44,16 @@ public class ReconService {
     }
 
     public static class MatchSuggestion {
-        private final Long reconItemId;
-        private final Long journalId;
-        private final Long journalLineId;
+        private final String reconItemId;
+        private final String journalId;
+        private final String journalLineId;
         private final int score;
-        public MatchSuggestion(Long reconItemId, Long journalId, Long journalLineId, int score) {
+        public MatchSuggestion(String reconItemId, String journalId, String journalLineId, int score) {
             this.reconItemId = reconItemId; this.journalId = journalId; this.journalLineId = journalLineId; this.score = score;
         }
-        public Long getReconItemId() { return reconItemId; }
-        public Long getJournalId() { return journalId; }
-        public Long getJournalLineId() { return journalLineId; }
+        public String getReconItemId() { return reconItemId; }
+        public String getJournalId() { return journalId; }
+        public String getJournalLineId() { return journalLineId; }
         public int getScore() { return score; }
     }
 }

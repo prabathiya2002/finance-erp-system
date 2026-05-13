@@ -1,16 +1,17 @@
+﻿import { appAlert } from './utils/app-feedback';
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 
 interface User {
-  id?: number;
+  id?: string;
   username: string;
   password?: string;
   fullName: string;
   email: string;
   phone: string;
-  role: 'SYSTEM_ADMIN' | 'ACCOUNTANT' | 'ACCOUNT_EXECUTIVE';
+  role: 'ADMIN' | 'SYSTEM_ADMIN' | 'ACCOUNTANT' | 'ASSISTANT_ACCOUNTANT' | 'ACCOUNT_EXECUTIVE';
   status: 'ACTIVE' | 'INACTIVE' | 'LOCKED';
   avatar: string;
   department: string;
@@ -72,9 +73,11 @@ interface User {
           <label>Filter by Role:</label>
           <select [(ngModel)]="filterRole" (change)="applyFilters()">
             <option value="">All Roles</option>
+            <option value="ADMIN">Admin</option>
             <option value="SYSTEM_ADMIN">System Admin</option>
             <option value="ACCOUNTANT">Accountant</option>
-            <option value="ACCOUNT_EXECUTIVE">Account Executive</option>
+            <option value="ASSISTANT_ACCOUNTANT">Assistant Accountant</option>
+            <option value="ACCOUNT_EXECUTIVE">Account Executive (Legacy)</option>
           </select>
         </div>
         <div class="filter-group">
@@ -178,9 +181,11 @@ interface User {
                 <div class="form-group">
                   <label>Role *</label>
                   <select [(ngModel)]="currentUser.role" name="role" required>
+                    <option value="ADMIN">Admin</option>
                     <option value="SYSTEM_ADMIN">System Admin</option>
                     <option value="ACCOUNTANT">Accountant</option>
-                    <option value="ACCOUNT_EXECUTIVE">Account Executive</option>
+                    <option value="ASSISTANT_ACCOUNTANT">Assistant Accountant</option>
+                    <option value="ACCOUNT_EXECUTIVE">Account Executive (Legacy)</option>
                   </select>
                 </div>
                 <div class="form-group">
@@ -256,18 +261,18 @@ interface User {
   styles: [`
     .user-management-container { padding: 20px; max-width: 100%; overflow-x: hidden; }
     .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
-    .header h2 { margin: 0; color: #2c3e50; }
+    .header h2 { margin: 0; color: var(--gray-800); }
     .header-actions { display: flex; gap: 10px; }
     
     .summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
     .summary-card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); display: flex; align-items: center; gap: 15px; }
     .card-icon { font-size: 40px; }
-    .card-content h3 { margin: 0; font-size: 14px; color: #7f8c8d; }
-    .card-value { margin: 5px 0 0 0; font-size: 28px; font-weight: bold; color: #2c3e50; }
+    .card-content h3 { margin: 0; font-size: 14px; color: var(--gray-600); }
+    .card-value { margin: 5px 0 0 0; font-size: 28px; font-weight: bold; color: var(--gray-800); }
     
     .filters { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; display: flex; gap: 20px; flex-wrap: wrap; }
     .filter-group { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 180px; }
-    .filter-group label { font-weight: 600; color: #2c3e50; font-size: 14px; }
+    .filter-group label { font-weight: 600; color: var(--gray-800); font-size: 14px; }
     .filter-group select, .filter-group input { padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; width: 100%; }
     
     .table-container { background: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); overflow-x: auto; width: 100%; }
@@ -276,7 +281,7 @@ interface User {
     .users-table th { padding: 12px 10px; text-align: left; font-weight: 600; white-space: nowrap; font-size: 14px; }
     .users-table td { padding: 10px; border-bottom: 1px solid #ecf0f1; font-size: 13px; }
     .users-table tbody tr:hover { background: #f8f9fa; }
-    .no-data { text-align: center; padding: 40px; color: #95a5a6; }
+    .no-data { text-align: center; padding: 40px; color: var(--gray-500); }
     
     .avatar { width: 40px; height: 40px; border-radius: 50%; background: #3498db; display: flex; align-items: center; justify-content: center; font-size: 20px; }
     
@@ -305,19 +310,19 @@ interface User {
     .modal-content { background: white; border-radius: 12px; width: 90%; max-width: 700px; max-height: 90vh; overflow-y: auto; }
     .modal-content.small { max-width: 500px; }
     .modal-header { padding: 20px; border-bottom: 1px solid #ecf0f1; display: flex; justify-content: space-between; align-items: center; }
-    .modal-header h3 { margin: 0; color: #2c3e50; }
-    .close-btn { background: none; border: none; font-size: 28px; cursor: pointer; color: #95a5a6; }
-    .close-btn:hover { color: #2c3e50; }
+    .modal-header h3 { margin: 0; color: var(--gray-800); }
+    .close-btn { background: none; border: none; font-size: 28px; cursor: pointer; color: var(--gray-500); }
+    .close-btn:hover { color: var(--gray-800); }
     .modal-body { padding: 20px; }
     .modal-footer { padding: 20px; border-top: 1px solid #ecf0f1; display: flex; justify-content: flex-end; gap: 10px; }
     
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
     .form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 15px; }
-    .form-group label { font-weight: 600; color: #2c3e50; }
+    .form-group label { font-weight: 600; color: var(--gray-800); }
     .form-group input, .form-group select, .form-group textarea { padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; }
-    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: #3498db; }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: var(--primary); }
     
-    .warning-text { color: #e74c3c; font-weight: 600; margin-top: 10px; }
+    .warning-text { color: var(--danger); font-weight: 600; margin-top: 10px; }
   `]
 })
 export class UserManagementComponent implements OnInit {
@@ -339,7 +344,7 @@ export class UserManagementComponent implements OnInit {
   filterStatus = '';
   searchText = '';
   
-  private apiUrl = 'http://localhost:8080/api';
+  private apiUrl = '/api';
   
   constructor(private http: HttpClient) {}
   
@@ -355,7 +360,7 @@ export class UserManagementComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading users:', error);
-        alert('Error loading users. Please check your permissions.');
+        appAlert('Error loading users. Please check your permissions.');
       }
     });
   }
@@ -376,7 +381,7 @@ export class UserManagementComponent implements OnInit {
   }
   
   getAdminCount(): number {
-    return this.users.filter(u => u.role === 'SYSTEM_ADMIN').length;
+    return this.users.filter(u => u.role === 'SYSTEM_ADMIN' || u.role === 'ADMIN').length;
   }
   
   getAccountantCount(): number {
@@ -385,8 +390,10 @@ export class UserManagementComponent implements OnInit {
   
   getRoleClass(role: string): string {
     const map: any = {
+      'ADMIN': 'role-system-admin',
       'SYSTEM_ADMIN': 'role-system-admin',
       'ACCOUNTANT': 'role-accountant',
+      'ASSISTANT_ACCOUNTANT': 'role-executive',
       'ACCOUNT_EXECUTIVE': 'role-executive'
     };
     return map[role] || '';
@@ -394,8 +401,10 @@ export class UserManagementComponent implements OnInit {
   
   getRoleLabel(role: string): string {
     const map: any = {
+      'ADMIN': 'Admin',
       'SYSTEM_ADMIN': 'System Admin',
       'ACCOUNTANT': 'Accountant',
+      'ASSISTANT_ACCOUNTANT': 'Assistant Accountant',
       'ACCOUNT_EXECUTIVE': 'Account Executive'
     };
     return map[role] || role;
@@ -438,7 +447,7 @@ export class UserManagementComponent implements OnInit {
       next: () => {
         this.loadUsers();
         this.closeModal();
-        alert(this.isEditMode ? 'User updated successfully!' : 'User created successfully!');
+        appAlert(this.isEditMode ? 'User updated successfully!' : 'User created successfully!');
       },
       error: (error) => {
         console.error('Error saving user:', error);
@@ -454,7 +463,7 @@ export class UserManagementComponent implements OnInit {
           }
         }
         
-        alert(`Error saving user: ${errorMsg}`);
+        appAlert(`Error saving user: ${errorMsg}`);
       }
     });
   }
@@ -475,12 +484,12 @@ export class UserManagementComponent implements OnInit {
   
   changePassword() {
     if (this.newPassword !== this.confirmPassword) {
-      alert('Passwords do not match!');
+      appAlert('Passwords do not match!');
       return;
     }
     
     if (this.newPassword.length < 6) {
-      alert('Password must be at least 6 characters!');
+      appAlert('Password must be at least 6 characters!');
       return;
     }
     
@@ -488,11 +497,11 @@ export class UserManagementComponent implements OnInit {
       { newPassword: this.newPassword }).subscribe({
       next: () => {
         this.closePasswordModal();
-        alert('Password changed successfully!');
+        appAlert('Password changed successfully!');
       },
       error: (error) => {
         console.error('Error changing password:', error);
-        alert('Error changing password.');
+        appAlert('Error changing password.');
       }
     });
   }
@@ -512,11 +521,11 @@ export class UserManagementComponent implements OnInit {
       next: () => {
         this.loadUsers();
         this.closeDeleteModal();
-        alert('User deleted successfully!');
+        appAlert('User deleted successfully!');
       },
       error: (error) => {
         console.error('Error deleting user:', error);
-        alert('Error deleting user.');
+        appAlert('Error deleting user.');
       }
     });
   }
@@ -528,7 +537,7 @@ export class UserManagementComponent implements OnInit {
       fullName: '',
       email: '',
       phone: '',
-      role: 'ACCOUNT_EXECUTIVE',
+      role: 'ASSISTANT_ACCOUNTANT',
       status: 'ACTIVE',
       avatar: '👤',
       department: '',
@@ -536,3 +545,5 @@ export class UserManagementComponent implements OnInit {
     };
   }
 }
+
+

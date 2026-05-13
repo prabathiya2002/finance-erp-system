@@ -45,7 +45,7 @@ public class FinancialReportController {
     
     @GetMapping("/account-ledger/{accountId}")
     public ResponseEntity<Map<String, Object>> getAccountLedger(
-            @PathVariable Long accountId,
+            @PathVariable String accountId,
             @RequestParam("startDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam("endDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
         return ResponseEntity.ok(reportService.generateAccountLedger(accountId, startDate, endDate));

@@ -58,3 +58,9 @@ coverage/
 # Dependencies lock (optional - uncomment if you want to track these)
 # frontend/package-lock.json
 # backend/pom.xml.tag
+node_modules
+
+# Desktop installer packaging
+desktop/node_modules/
+desktop/dist/
+desktop/app/

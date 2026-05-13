@@ -1,41 +1,28 @@
 package com.erp.finance.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.annotation.Id;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-@Entity
-@Table(name = "ap_payments")
+@Document(collection = "ap_payments")
 public class APPayment {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
 
-    @Column(nullable = false)
-    private Long invoiceId;
-
-    @Transient
+    private String invoiceId;
     private String vendorName;
-
-    @Transient
     private String invoiceNumber;
-
-    @Column(nullable = false)
     private LocalDate paymentDate;
-
-    @Column(nullable = false)
     private BigDecimal amount;
-
-    @Column(nullable = false)
     private String paymentMethod;
-
     private String reference;
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
 
-    public Long getInvoiceId() { return invoiceId; }
-    public void setInvoiceId(Long invoiceId) { this.invoiceId = invoiceId; }
+    public String getInvoiceId() { return invoiceId; }
+    public void setInvoiceId(String invoiceId) { this.invoiceId = invoiceId; }
 
     public String getVendorName() { return vendorName; }
     public void setVendorName(String vendorName) { this.vendorName = vendorName; }

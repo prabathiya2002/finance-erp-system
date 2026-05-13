@@ -26,7 +26,7 @@ public class FixedAssetController {
     }
     
     @GetMapping("/{id}")
-    public ResponseEntity<FixedAsset> getAssetById(@PathVariable Long id) {
+    public ResponseEntity<FixedAsset> getAssetById(@PathVariable String id) {
         return ResponseEntity.ok(fixedAssetService.getAssetById(id));
     }
     
@@ -36,25 +36,25 @@ public class FixedAssetController {
     }
     
     @PutMapping("/{id}")
-    public ResponseEntity<FixedAsset> updateAsset(@PathVariable Long id, @RequestBody FixedAsset asset) {
+    public ResponseEntity<FixedAsset> updateAsset(@PathVariable String id, @RequestBody FixedAsset asset) {
         return ResponseEntity.ok(fixedAssetService.updateAsset(id, asset));
     }
     
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteAsset(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteAsset(@PathVariable String id) {
         fixedAssetService.deleteAsset(id);
         return ResponseEntity.ok().build();
     }
     
     @PostMapping("/{id}/depreciate")
-    public ResponseEntity<Void> recordDepreciation(@PathVariable Long id, @RequestBody Map<String, String> request) {
+    public ResponseEntity<Void> recordDepreciation(@PathVariable String id, @RequestBody Map<String, String> request) {
         LocalDate date = LocalDate.parse(request.get("date"));
         fixedAssetService.recordDepreciation(id, date);
         return ResponseEntity.ok().build();
     }
     
     @PostMapping("/{id}/dispose")
-    public ResponseEntity<Void> disposeAsset(@PathVariable Long id, @RequestBody Map<String, String> request) {
+    public ResponseEntity<Void> disposeAsset(@PathVariable String id, @RequestBody Map<String, String> request) {
         LocalDate date = LocalDate.parse(request.get("date"));
         BigDecimal amount = new BigDecimal(request.get("amount"));
         fixedAssetService.disposeAsset(id, date, amount);

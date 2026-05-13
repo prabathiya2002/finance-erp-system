@@ -31,7 +31,7 @@ public class InvoiceTemplateService {
             .orElse(null);
     }
     
-    public InvoiceTemplate getTemplateById(Long id) {
+    public InvoiceTemplate getTemplateById(String id) {
         return invoiceTemplateRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("Template not found with id: " + id));
     }
@@ -48,7 +48,7 @@ public class InvoiceTemplateService {
         return invoiceTemplateRepository.save(template);
     }
     
-    public InvoiceTemplate updateTemplate(Long id, InvoiceTemplate template) {
+    public InvoiceTemplate updateTemplate(String id, InvoiceTemplate template) {
         InvoiceTemplate existing = getTemplateById(id);
         
         template.setId(existing.getId());
@@ -63,11 +63,11 @@ public class InvoiceTemplateService {
         return invoiceTemplateRepository.save(template);
     }
     
-    public void deleteTemplate(Long id) {
+    public void deleteTemplate(String id) {
         invoiceTemplateRepository.deleteById(id);
     }
     
-    private void removeDefaultFromOtherTemplates(InvoiceTemplate.TemplateType type, Long excludeId) {
+    private void removeDefaultFromOtherTemplates(InvoiceTemplate.TemplateType type, String excludeId) {
         List<InvoiceTemplate> templates = invoiceTemplateRepository.findByTemplateType(type);
         for (InvoiceTemplate t : templates) {
             if (!t.getId().equals(excludeId) && Boolean.TRUE.equals(t.getIsDefault())) {

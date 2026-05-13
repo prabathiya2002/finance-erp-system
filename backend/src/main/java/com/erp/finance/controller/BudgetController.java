@@ -25,7 +25,7 @@ public class BudgetController {
     }
     
     @GetMapping("/{id}")
-    public ResponseEntity<Budget> getBudgetById(@PathVariable Long id) {
+    public ResponseEntity<Budget> getBudgetById(@PathVariable String id) {
         return budgetService.getBudgetById(id)
             .map(ResponseEntity::ok)
             .orElse(ResponseEntity.notFound().build());
@@ -52,7 +52,7 @@ public class BudgetController {
     }
     
     @PutMapping("/{id}")
-    public ResponseEntity<Budget> updateBudget(@PathVariable Long id, @RequestBody Budget budget) {
+    public ResponseEntity<Budget> updateBudget(@PathVariable String id, @RequestBody Budget budget) {
         try {
             Budget updated = budgetService.updateBudget(id, budget);
             return ResponseEntity.ok(updated);
@@ -64,7 +64,7 @@ public class BudgetController {
     }
     
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteBudget(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteBudget(@PathVariable String id) {
         try {
             budgetService.deleteBudget(id);
             return ResponseEntity.noContent().build();
@@ -76,7 +76,7 @@ public class BudgetController {
     }
     
     @PostMapping("/{id}/submit")
-    public ResponseEntity<Budget> submitBudget(@PathVariable Long id) {
+    public ResponseEntity<Budget> submitBudget(@PathVariable String id) {
         try {
             Budget submitted = budgetService.submitBudget(id);
             return ResponseEntity.ok(submitted);
@@ -86,7 +86,7 @@ public class BudgetController {
     }
     
     @PostMapping("/{id}/approve")
-    public ResponseEntity<Budget> approveBudget(@PathVariable Long id, @RequestBody Map<String, String> request) {
+    public ResponseEntity<Budget> approveBudget(@PathVariable String id, @RequestBody Map<String, String> request) {
         try {
             String approvedBy = request.get("approvedBy");
             Budget approved = budgetService.approveBudget(id, approvedBy);
@@ -97,7 +97,7 @@ public class BudgetController {
     }
     
     @PostMapping("/{id}/activate")
-    public ResponseEntity<Budget> activateBudget(@PathVariable Long id) {
+    public ResponseEntity<Budget> activateBudget(@PathVariable String id) {
         try {
             Budget activated = budgetService.activateBudget(id);
             return ResponseEntity.ok(activated);
@@ -107,12 +107,12 @@ public class BudgetController {
     }
     
     @GetMapping("/{id}/lines")
-    public ResponseEntity<List<BudgetLine>> getBudgetLines(@PathVariable Long id) {
+    public ResponseEntity<List<BudgetLine>> getBudgetLines(@PathVariable String id) {
         return ResponseEntity.ok(budgetService.getBudgetLines(id));
     }
     
     @PostMapping("/{id}/lines")
-    public ResponseEntity<BudgetLine> addBudgetLine(@PathVariable Long id, @RequestBody BudgetLine budgetLine) {
+    public ResponseEntity<BudgetLine> addBudgetLine(@PathVariable String id, @RequestBody BudgetLine budgetLine) {
         try {
             BudgetLine created = budgetService.addBudgetLine(id, budgetLine);
             return ResponseEntity.status(HttpStatus.CREATED).body(created);
@@ -124,7 +124,7 @@ public class BudgetController {
     }
     
     @PutMapping("/lines/{lineId}")
-    public ResponseEntity<BudgetLine> updateBudgetLine(@PathVariable Long lineId, @RequestBody BudgetLine budgetLine) {
+    public ResponseEntity<BudgetLine> updateBudgetLine(@PathVariable String lineId, @RequestBody BudgetLine budgetLine) {
         try {
             BudgetLine updated = budgetService.updateBudgetLine(lineId, budgetLine);
             return ResponseEntity.ok(updated);
@@ -136,7 +136,7 @@ public class BudgetController {
     }
     
     @DeleteMapping("/lines/{lineId}")
-    public ResponseEntity<Void> deleteBudgetLine(@PathVariable Long lineId) {
+    public ResponseEntity<Void> deleteBudgetLine(@PathVariable String lineId) {
         try {
             budgetService.deleteBudgetLine(lineId);
             return ResponseEntity.noContent().build();
@@ -148,7 +148,7 @@ public class BudgetController {
     }
     
     @GetMapping("/{id}/variance-analysis")
-    public ResponseEntity<Map<String, Object>> getVarianceAnalysis(@PathVariable Long id) {
+    public ResponseEntity<Map<String, Object>> getVarianceAnalysis(@PathVariable String id) {
         try {
             Map<String, Object> analysis = budgetService.calculateVarianceAnalysis(id);
             return ResponseEntity.ok(analysis);

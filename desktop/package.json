@@ -1,0 +1,64 @@
+{
+  "name": "erp-finance-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop installer packaging for ERP Finance",
+  "main": "main.cjs",
+  "scripts": {
+    "build:frontend": "npm --prefix ../frontend run build",
+    "build:backend": "mvn -f ../backend/pom.xml clean package -DskipTests",
+    "prepare:app": "node scripts/prepare-app.cjs",
+    "prepare:app:bundle-java": "node scripts/prepare-app.cjs --bundle-java",
+    "prepare:app:bundle-all": "node scripts/prepare-app.cjs --bundle-java --bundle-mongo",
+    "dev": "npm run prepare:app && electron .",
+    "dist": "npm run build:frontend && npm run build:backend && npm run prepare:app && electron-builder --win nsis",
+    "dist:win": "npm run dist",
+    "dist:win:next": "npm run build:frontend && npm run build:backend && npm run prepare:app && electron-builder --win nsis --config.directories.output=dist-next --config.win.artifactName=ERP-Finance-Setup-next-${version}.${ext}",
+    "dist:win:next:portable": "npm run build:frontend && npm run build:backend && npm run prepare:app:bundle-all && electron-builder --win nsis --config.directories.output=dist-next --config.win.artifactName=ERP-Finance-Setup-next-portable-${version}.${ext}"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.erp.finance.desktop",
+    "productName": "ERP Finance",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.cjs",
+      "app/frontend/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "app/backend",
+        "to": "backend"
+      },
+      {
+        "from": "app/runtime",
+        "to": "runtime"
+      }
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "ERP-Finance-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ERP Finance"
+    }
+  }
+}

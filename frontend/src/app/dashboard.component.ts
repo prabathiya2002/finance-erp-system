@@ -1,224 +1,269 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
+import { CardModule } from 'primeng/card';
+import { ButtonModule } from 'primeng/button';
+import { forkJoin } from 'rxjs';
 import { AccountsService, JournalsService } from './services';
 
 @Component({
   standalone: true,
   selector: 'app-dashboard',
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, CardModule, ButtonModule],
+  styleUrl: './dashboard.component.css',
   template: `
-    <div class="dashboard-container">
-      <div class="dashboard-header">
-        <h1><i class="fas fa-chart-line"></i> Finance Dashboard</h1>
-        <p>Overview of your financial data</p>
-      </div>
-
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-label">Total Assets</div>
-          <div class="stat-value">&#36;{{stats.assets.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}}</div>
-          <i class="fas fa-wallet stat-icon"></i>
-        </div>
-        <div class="stat-card success">
-          <div class="stat-label">Total Liabilities</div>
-          <div class="stat-value">&#36;{{stats.liabilities.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}}</div>
-          <i class="fas fa-credit-card stat-icon"></i>
-        </div>
-        <div class="stat-card info">
-          <div class="stat-label">Total Equity</div>
-          <div class="stat-value">&#36;{{stats.equity.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}}</div>
-          <i class="fas fa-chart-pie stat-icon"></i>
-        </div>
-        <div class="stat-card warning">
-          <div class="stat-label">Total Revenue</div>
-          <div class="stat-value">&#36;{{stats.revenue.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}}</div>
-          <i class="fas fa-dollar-sign stat-icon"></i>
-        </div>
-        <div class="stat-card danger">
-          <div class="stat-label">Total Expenses</div>
-          <div class="stat-value">&#36;{{stats.expenses.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}}</div>
-          <i class="fas fa-receipt stat-icon"></i>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Net Income</div>
-          <div class="stat-value" [style.color]="stats.netIncome >= 0 ? '#28a745' : '#dc3545'">
-            &#36;{{stats.netIncome.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}}
-          </div>
-          <i class="fas fa-chart-line stat-icon"></i>
+    <div class="dashboard-wrapper">
+      <div class="dashboard-topbar">
+        <div class="topbar-left">
+          <h1 class="dashboard-title">
+            <i class="fas fa-chart-pie"></i>
+            Financial Overview
+          </h1>
+          <span class="dashboard-subtitle">Welcome back!</span>
         </div>
       </div>
 
-      <div class="cards-container">
-        <div class="card">
-          <div class="card-header">
-            <h3 class="card-title"><i class="fas fa-book"></i> Chart of Accounts</h3>
+      <div class="dashboard-grid">
+        <div class="dashboard-left">
+          <div class="kpi-row">
+            <div class="kpi-card kpi-primary">
+              <div class="kpi-icon-wrapper">
+                <i class="fas fa-wallet"></i>
+              </div>
+              <div class="kpi-content">
+                <span class="kpi-label">Total Assets</span>
+                <h2 class="kpi-value">&#36;{{ totalAssets | number:'1.2-2' }}</h2>
+                <div class="kpi-trend" [class.positive]="assetsTrendPct >= 0" [class.negative]="assetsTrendPct < 0">
+                  <i [class]="trendIcon(assetsTrendPct)"></i>
+                  <span>{{ formatTrend(assetsTrendPct) }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="kpi-card kpi-success">
+              <div class="kpi-icon-wrapper">
+                <i class="fas fa-chart-line"></i>
+              </div>
+              <div class="kpi-content">
+                <span class="kpi-label">Monthly Revenue</span>
+                <h2 class="kpi-value">&#36;{{ monthlyRevenue | number:'1.2-2' }}</h2>
+                <div class="kpi-trend" [class.positive]="revenueTrendPct >= 0" [class.negative]="revenueTrendPct < 0">
+                  <i [class]="trendIcon(revenueTrendPct)"></i>
+                  <span>{{ formatTrend(revenueTrendPct) }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="kpi-card kpi-warning">
+              <div class="kpi-icon-wrapper">
+                <i class="fas fa-credit-card"></i>
+              </div>
+              <div class="kpi-content">
+                <span class="kpi-label">Total Expenses</span>
+                <h2 class="kpi-value">&#36;{{ monthlyExpenses | number:'1.2-2' }}</h2>
+                <div class="kpi-trend" [class.positive]="expenseTrendPct <= 0" [class.negative]="expenseTrendPct > 0">
+                  <i [class]="trendIcon(expenseTrendPct)"></i>
+                  <span>{{ formatTrend(expenseTrendPct) }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="kpi-card kpi-info">
+              <div class="kpi-icon-wrapper">
+                <i class="fas fa-dollar-sign"></i>
+              </div>
+              <div class="kpi-content">
+                <span class="kpi-label">Net Income</span>
+                <h2 class="kpi-value">&#36;{{ netIncome | number:'1.2-2' }}</h2>
+                <div class="kpi-trend" [class.positive]="netIncome >= 0" [class.negative]="netIncome < 0">
+                  <i [class]="netIncome >= 0 ? 'fas fa-check-circle' : 'fas fa-exclamation-circle'"></i>
+                  <span>{{ netIncome >= 0 ? 'Profitable' : 'Loss' }}</span>
+                </div>
+              </div>
+            </div>
           </div>
-          <div class="card-value">{{stats.accounts}}</div>
-          <div class="card-trend positive">
-            <i class="fas fa-check-circle"></i>
-            <span>Active accounts</span>
-          </div>
-          <p style="margin-top: 15px; color: #666;">All account types configured</p>
+
+          <p-card class="chart-message">
+            <h3>📊 Dashboard Loaded Successfully!</h3>
+            <p>The dashboard component is working. Charts will be added back once we confirm stability.</p>
+            <p-button label="View All Transactions" [routerLink]="'/general-ledger'" styleClass="p-button-outlined"></p-button>
+          </p-card>
         </div>
 
-        <div class="card">
-          <div class="card-header">
-            <h3 class="card-title"><i class="fas fa-file-alt"></i> Journal Entries</h3>
-          </div>
-          <div class="card-value">{{stats.journals}}</div>
-          <div class="card-trend positive">
-            <i class="fas fa-arrow-up"></i>
-            <span>{{stats.posted}} posted</span>
-          </div>
-          <p style="margin-top: 15px; color: #666;">{{stats.pending}} pending approval</p>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <h3 class="card-title"><i class="fas fa-balance-scale"></i> Accounting Equation</h3>
-          </div>
-          <div class="card-value" style="font-size: 1.2rem;" [style.color]="stats.isBalanced ? '#28a745' : '#dc3545'">
-            {{stats.isBalanced ? 'Balanced ✓' : 'Unbalanced ✗'}}
-          </div>
-          <div class="card-trend" [ngClass]="stats.isBalanced ? 'positive' : 'negative'">
-            <i class="fas" [ngClass]="stats.isBalanced ? 'fa-check-circle' : 'fa-exclamation-triangle'"></i>
-            <span>Assets = Liabilities + Equity</span>
-          </div>
-          <p style="margin-top: 15px; color: #666; font-size: 0.9rem;">
-            &#36;{{stats.assets.toFixed(2)}} = &#36;{{(stats.liabilities + stats.equity).toFixed(2)}}
-          </p>
-        </div>
-      </div>
-
-      <div class="module-section">
-        <div class="section-header">
-          <h2 class="section-title"><i class="fas fa-bolt"></i> Quick Actions</h2>
-        </div>
-        <div class="action-buttons">
-          <button class="btn btn-primary" routerLink="/journals">
-            <i class="fas fa-plus"></i> New Journal Entry
-          </button>
-          <button class="btn btn-success" routerLink="/accounts">
-            <i class="fas fa-book"></i> Add Account
-          </button>
-          <button class="btn btn-info" routerLink="/trial-balance">
-            <i class="fas fa-file-export"></i> View Trial Balance
-          </button>
-          <button class="btn btn-warning" routerLink="/recon">
-            <i class="fas fa-sync"></i> Reconcile Bank
-          </button>
-        </div>
-      </div>
-
-      <div class="module-section">
-        <div class="section-header">
-          <h2 class="section-title"><i class="fas fa-history"></i> Recent Activity</h2>
-        </div>
-        <div class="table-container">
-          <table>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Type</th>
-                <th>Description</th>
-                <th>Amount</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngIf="recentActivity.length === 0">
-                <td colspan="5" style="text-align: center; padding: 20px; color: #999;">
-                  No activity yet. Create journal entries to see them here.
-                </td>
-              </tr>
-              <tr *ngFor="let activity of recentActivity">
-                <td>{{activity.date}}</td>
-                <td>{{activity.type}}</td>
-                <td>{{activity.description}}</td>
-                <td>&#36;{{activity.amount.toLocaleString()}}</td>
-                <td><span class="badge" [ngClass]="getStatusBadge(activity.status)">{{activity.status}}</span></td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="dashboard-right">
+          <p-card class="quick-actions-card">
+            <ng-template pTemplate="header">
+              <div class="card-header-custom">
+                <h3><i class="fas fa-bolt"></i> Quick Actions</h3>
+              </div>
+            </ng-template>
+            <div class="quick-actions-list">
+              <button class="action-btn action-primary" [routerLink]="'/general-ledger'">
+                <i class="fas fa-plus-circle"></i>
+                <span>New Journal Entry</span>
+              </button>
+              <button class="action-btn action-success" [routerLink]="'/accounts'">
+                <i class="fas fa-book"></i>
+                <span>Manage Accounts</span>
+              </button>
+              <button class="action-btn action-info" [routerLink]="'/financial-reports'">
+                <i class="fas fa-file-contract"></i>
+                <span>Generate Report</span>
+              </button>
+            </div>
+          </p-card>
         </div>
       </div>
     </div>
   `
 })
 export class DashboardComponent implements OnInit {
-  stats = {
-    accounts: 0,
-    journals: 0,
-    pending: 0,
-    posted: 0,
-    assets: 0,
-    liabilities: 0,
-    equity: 0,
-    revenue: 0,
-    expenses: 0,
-    netIncome: 0,
-    isBalanced: true
-  };
-
-  recentActivity: any[] = [];
+  totalAssets = 0;
+  monthlyRevenue = 0;
+  monthlyExpenses = 0;
+  netIncome = 0;
+  assetsTrendPct = 0;
+  revenueTrendPct = 0;
+  expenseTrendPct = 0;
 
   constructor(
-    private accountsService: AccountsService,
-    private journalsService: JournalsService
+    private accountsApi: AccountsService,
+    private journalsApi: JournalsService
   ) {}
 
   ngOnInit() {
-    this.loadStats();
-  }
-
-  loadStats() {
-    this.accountsService.list().subscribe((accounts: any) => {
-      this.stats.accounts = accounts.length;
-      this.stats.assets = accounts.filter((a: any) => a.type === 'ASSET').reduce((sum: number, a: any) => sum + (a.balance || 0), 0);
-      this.stats.liabilities = accounts.filter((a: any) => a.type === 'LIABILITY').reduce((sum: number, a: any) => sum + (a.balance || 0), 0);
-      this.stats.equity = accounts.filter((a: any) => a.type === 'EQUITY').reduce((sum: number, a: any) => sum + (a.balance || 0), 0);
-      this.stats.revenue = accounts.filter((a: any) => a.type === 'REVENUE').reduce((sum: number, a: any) => sum + (a.balance || 0), 0);
-      this.stats.expenses = accounts.filter((a: any) => a.type === 'EXPENSE').reduce((sum: number, a: any) => sum + (a.balance || 0), 0);
-      this.stats.netIncome = this.stats.revenue - this.stats.expenses;
-      // Accounting Equation: Assets = Liabilities + Equity + (Revenue - Expenses)
-      const totalEquity = this.stats.equity + this.stats.revenue - this.stats.expenses;
-      const difference = Math.abs(this.stats.assets - (this.stats.liabilities + totalEquity));
-      this.stats.isBalanced = difference < 0.01;
-    });
-
-    this.journalsService.list().subscribe((journals: any) => {
-      this.stats.journals = journals.length;
-      this.stats.pending = journals.filter((j: any) => j.status === 'DRAFT' || j.status === 'APPROVAL').length;
-      this.stats.posted = journals.filter((j: any) => j.status === 'POSTED').length;
-      this.recentActivity = journals.slice(-10).reverse().map((j: any) => ({
-        date: j.date,
-        type: 'Journal Entry',
-        description: this.getJournalDescription(j),
-        amount: this.calculateJournalAmount(j),
-        status: j.status
-      }));
+    forkJoin({
+      accounts: this.accountsApi.list(),
+      journals: this.journalsApi.list()
+    }).subscribe({
+      next: ({ accounts, journals }) => {
+        this.calculateKpis(accounts || [], journals || []);
+      },
+      error: () => {
+        this.resetKpis();
+      }
     });
   }
-  
-  getJournalDescription(journal: any): string {
-    if (journal.description) return journal.description;
-    if (journal.lines && journal.lines.length >= 2) {
-      return `Journal Entry #${journal.id} (${journal.lines.length} lines)`;
-    }
-    return `Journal Entry #${journal.id}`;
+
+  private calculateKpis(accounts: any[], journals: any[]) {
+    const accountTypeById = new Map<string, string>();
+    accounts.forEach((account) => {
+      const rawId = account?.id ?? account?.accountId;
+      if (rawId != null) {
+        accountTypeById.set(String(rawId), String(account.type || '').toUpperCase());
+      }
+    });
+
+    this.totalAssets = this.sumAccountsByType(accounts, 'ASSET');
+
+    const currentMonth = this.getMonthKey(new Date());
+    const prevMonth = this.getMonthKey(this.shiftMonth(new Date(), -1));
+
+    const revenueCurrent = this.sumJournalByType(journals, accountTypeById, 'REVENUE', currentMonth);
+    const revenuePrev = this.sumJournalByType(journals, accountTypeById, 'REVENUE', prevMonth);
+    const expenseCurrent = this.sumJournalByType(journals, accountTypeById, 'EXPENSE', currentMonth);
+    const expensePrev = this.sumJournalByType(journals, accountTypeById, 'EXPENSE', prevMonth);
+
+    const assetDeltaCurrent = this.sumJournalByType(journals, accountTypeById, 'ASSET', currentMonth);
+    const assetDeltaPrev = this.sumJournalByType(journals, accountTypeById, 'ASSET', prevMonth);
+
+    this.monthlyRevenue = revenueCurrent;
+    this.monthlyExpenses = expenseCurrent;
+    this.netIncome = revenueCurrent - expenseCurrent;
+
+    this.revenueTrendPct = this.calcPctChange(revenueCurrent, revenuePrev);
+    this.expenseTrendPct = this.calcPctChange(expenseCurrent, expensePrev);
+    this.assetsTrendPct = this.calcPctChange(assetDeltaCurrent, assetDeltaPrev);
   }
 
-  calculateJournalAmount(journal: any): number {
-    if (!journal.lines || journal.lines.length === 0) return 0;
-    return journal.lines.reduce((sum: number, line: any) => sum + (line.debit || 0), 0);
+  private sumAccountsByType(accounts: any[], type: string): number {
+    const target = type.toUpperCase();
+    return accounts.reduce((sum, account) => {
+      if (String(account?.type || '').toUpperCase() !== target) return sum;
+      const balance = Number(account?.balance || 0);
+      return sum + (isFinite(balance) ? balance : 0);
+    }, 0);
   }
 
-  getStatusBadge(status: string): string {
-    switch(status) {
-      case 'POSTED': return 'badge-success';
-      case 'APPROVAL': return 'badge-warning';
-      default: return 'badge-info';
-    }
+  private sumJournalByType(
+    journals: any[],
+    accountTypeById: Map<string, string>,
+    type: string,
+    monthKey: string
+  ): number {
+    const target = type.toUpperCase();
+    return journals.reduce((total, journal) => {
+      if (!this.isPosted(journal)) return total;
+      if (this.getMonthKey(this.getJournalDate(journal)) !== monthKey) return total;
+
+      const lines = Array.isArray(journal?.lines) ? journal.lines : [];
+      const journalTotal = lines.reduce((sum, line) => {
+        const accountId = String(line?.accountId || line?.account?.id || '');
+        const accountType = accountTypeById.get(accountId) || '';
+        if (accountType !== target) return sum;
+
+        const debit = Number(line?.debit || 0);
+        const credit = Number(line?.credit || 0);
+        if (!isFinite(debit) || !isFinite(credit)) return sum;
+
+        if (target === 'REVENUE') {
+          return sum + (credit - debit);
+        }
+        if (target === 'EXPENSE' || target === 'ASSET') {
+          return sum + (debit - credit);
+        }
+        return sum;
+      }, 0);
+
+      return total + journalTotal;
+    }, 0);
+  }
+
+  private isPosted(journal: any): boolean {
+    const status = String(journal?.status || '').toUpperCase();
+    return status === '' || status === 'POSTED';
+  }
+
+  private getJournalDate(journal: any): Date {
+    const dateValue = journal?.date || journal?.entryDate || journal?.journalDate;
+    const parsed = dateValue ? new Date(dateValue) : new Date();
+    return isNaN(parsed.getTime()) ? new Date() : parsed;
+  }
+
+  private getMonthKey(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    return `${year}-${month}`;
+  }
+
+  private shiftMonth(date: Date, offset: number): Date {
+    return new Date(date.getFullYear(), date.getMonth() + offset, 1);
+  }
+
+  private calcPctChange(current: number, previous: number): number {
+    const prev = Number(previous || 0);
+    const curr = Number(current || 0);
+    if (!isFinite(prev) || !isFinite(curr)) return 0;
+    if (prev === 0) return curr === 0 ? 0 : 100;
+    return ((curr - prev) / Math.abs(prev)) * 100;
+  }
+
+  trendIcon(value: number): string {
+    return value >= 0 ? 'fas fa-arrow-up' : 'fas fa-arrow-down';
+  }
+
+  formatTrend(value: number): string {
+    const sign = value >= 0 ? '+' : '';
+    return `${sign}${value.toFixed(1)}% this month`;
+  }
+
+  private resetKpis() {
+    this.totalAssets = 0;
+    this.monthlyRevenue = 0;
+    this.monthlyExpenses = 0;
+    this.netIncome = 0;
+    this.assetsTrendPct = 0;
+    this.revenueTrendPct = 0;
+    this.expenseTrendPct = 0;
   }
 }

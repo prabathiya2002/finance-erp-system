@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/ap")
@@ -26,7 +27,7 @@ public class APController {
     }
 
     @GetMapping("/invoices/{id}")
-    public ResponseEntity<APInvoice> getInvoiceById(@PathVariable("id") Long id) {
+    public ResponseEntity<APInvoice> getInvoiceById(@PathVariable("id") String id) {
         try {
             return ResponseEntity.ok(apService.getInvoiceById(id));
         } catch (RuntimeException e) {
@@ -45,7 +46,7 @@ public class APController {
     }
 
     @PutMapping("/invoices/{id}")
-    public ResponseEntity<APInvoice> updateInvoice(@PathVariable("id") Long id, @RequestBody APInvoice invoice) {
+    public ResponseEntity<APInvoice> updateInvoice(@PathVariable("id") String id, @RequestBody APInvoice invoice) {
         try {
             APInvoice updated = apService.updateInvoice(id, invoice);
             return ResponseEntity.ok(updated);
@@ -55,13 +56,28 @@ public class APController {
     }
 
     @DeleteMapping("/invoices/{id}")
-    public ResponseEntity<Void> deleteInvoice(@PathVariable("id") Long id) {
-        apService.deleteInvoice(id);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<Void> deleteInvoice(@PathVariable("id") String id) {
+        try {
+            apService.deleteInvoice(id);
+            return ResponseEntity.noContent().build();
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    @PostMapping("/invoices/{id}/reverse")
+    public ResponseEntity<APInvoice> reverseInvoice(@PathVariable("id") String id, @RequestBody(required = false) Map<String, String> request) {
+        try {
+            String reason = request != null ? request.get("reason") : null;
+            APInvoice reversed = apService.reverseInvoice(id, reason);
+            return ResponseEntity.ok(reversed);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().build();
+        }
     }
 
     @PostMapping("/invoices/{id}/pay")
-    public ResponseEntity<Void> payInvoice(@PathVariable("id") Long id) {
+    public ResponseEntity<Void> payInvoice(@PathVariable("id") String id) {
         try {
             apService.payInvoice(id);
             return ResponseEntity.ok().build();
@@ -83,7 +99,7 @@ public class APController {
     }
 
     @GetMapping("/vendors/{id}")
-    public ResponseEntity<Vendor> getVendorById(@PathVariable("id") Long id) {
+    public ResponseEntity<Vendor> getVendorById(@PathVariable("id") String id) {
         try {
             return ResponseEntity.ok(apService.getVendorById(id));
         } catch (RuntimeException e) {
@@ -98,7 +114,7 @@ public class APController {
     }
 
     @PutMapping("/vendors/{id}")
-    public ResponseEntity<Vendor> updateVendor(@PathVariable("id") Long id, @RequestBody Vendor vendor) {
+    public ResponseEntity<Vendor> updateVendor(@PathVariable("id") String id, @RequestBody Vendor vendor) {
         try {
             Vendor updated = apService.updateVendor(id, vendor);
             return ResponseEntity.ok(updated);
@@ -108,7 +124,7 @@ public class APController {
     }
 
     @DeleteMapping("/vendors/{id}")
-    public ResponseEntity<Void> deleteVendor(@PathVariable("id") Long id) {
+    public ResponseEntity<Void> deleteVendor(@PathVariable("id") String id) {
         apService.deleteVendor(id);
         return ResponseEntity.noContent().build();
     }

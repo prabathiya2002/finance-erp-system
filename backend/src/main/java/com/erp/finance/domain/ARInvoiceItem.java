@@ -1,47 +1,35 @@
 package com.erp.finance.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.annotation.Id;
 import java.math.BigDecimal;
 
-@Entity
-@Table(name = "ar_invoice_items")
+@Document(collection = "ar_invoice_items")
 public class ARInvoiceItem {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
 
-    @Column(nullable = false)
-    private Long invoiceId;
-
-    @Column(nullable = false, length = 500)
+    private String invoiceId;
     private String description;
-
-    @Column(nullable = false)
     private BigDecimal quantity;
-
-    @Column(nullable = false)
     private BigDecimal unitPrice;
-
-    @Column(nullable = false)
     private BigDecimal total; // quantity * unitPrice
-
-    @Column(length = 50)
     private String itemType; // "PRODUCT" or "SERVICE"
 
     // Getters and Setters
-    public Long getId() {
+    public String getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(String id) {
         this.id = id;
     }
 
-    public Long getInvoiceId() {
+    public String getInvoiceId() {
         return invoiceId;
     }
 
-    public void setInvoiceId(Long invoiceId) {
+    public void setInvoiceId(String invoiceId) {
         this.invoiceId = invoiceId;
     }
 

@@ -1,30 +1,23 @@
 package com.erp.finance.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.annotation.Id;
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "invoice_templates")
+@Document(collection = "invoice_templates")
 public class InvoiceTemplate {
     
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
     
-    @Column(nullable = false)
     private String templateName;
     
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
     private TemplateType templateType; // PRODUCT, SERVICE
     
-    @Column(length = 2000)
     private String headerTemplate; // HTML template for header section
     
-    @Column(length = 5000)
     private String bodyTemplate; // HTML template for items section
     
-    @Column(length = 2000)
     private String footerTemplate; // HTML template for footer section
     
     private Boolean showLogo = true;
@@ -43,7 +36,6 @@ public class InvoiceTemplate {
     private Boolean showDiscount = false;
     private Boolean showTotal = true;
     
-    @Column(length = 1000)
     private String customFooterMessage; // "Thank you, come again!"
     
     private Boolean isDefault = false;
@@ -59,11 +51,11 @@ public class InvoiceTemplate {
     }
     
     // Getters and Setters
-    public Long getId() {
+    public String getId() {
         return id;
     }
     
-    public void setId(Long id) {
+    public void setId(String id) {
         this.id = id;
     }
     

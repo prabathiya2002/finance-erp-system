@@ -1,16 +1,21 @@
+﻿import { appAlert, appConfirm, appPrompt } from './utils/app-feedback';
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FinanceService, AccountsService } from './services';
 import * as XLSX from 'xlsx';
+import { TableModule } from 'primeng/table';
+import { ButtonModule } from 'primeng/button';
+import { TagModule } from 'primeng/tag';
+import { InputTextModule } from 'primeng/inputtext';
 
 @Component({
   selector: 'app-accounts-receivable',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TableModule, ButtonModule, TagModule, InputTextModule],
   template: `
     <div class="container">
-      <div class="module-section">
+      <div class="module-section">    
         <div class="section-header">
           <h2 class="section-title"><i class="fas fa-hand-holding-usd"></i> Accounts Receivable</h2>
           <div class="section-actions">
@@ -91,6 +96,7 @@ import * as XLSX from 'xlsx';
               <option value="OVERDUE">Overdue</option>
               <option value="PAID">Paid</option>
               <option value="PARTIALLY_PAID">Partially Paid</option>
+              <option value="REVERSED">Reversed</option>
             </select>
             <select class="form-control filter-dropdown" [(ngModel)]="customerFilter" (change)="filterInvoices()">
               <option value="all">All Customers</option>
@@ -98,55 +104,102 @@ import * as XLSX from 'xlsx';
             </select>
           </div>
           
-          <div class="table-container">
-            <table>
-              <thead>
-                <tr>
-                  <th>Customer</th>
-                  <th>Invoice No.</th>
-                  <th>Date</th>
-                  <th>Due Date</th>
-                  <th>Amount</th>
-                  <th>Balance</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let invoice of filteredInvoices">
-                  <td>{{invoice.customerName}}</td>
-                  <td>{{invoice.invoiceNumber}}</td>
-                  <td>{{invoice.invoiceDate}}</td>
-                  <td>{{invoice.dueDate}}</td>
-                  <td>{{invoice.amount | number:'1.2-2'}}</td>
-                  <td>{{invoice.balance | number:'1.2-2'}}</td>
-                  <td>
-                    <span class="badge" [ngClass]="{
-                      'badge-warning': invoice.status === 'PENDING',
-                      'badge-danger': invoice.status === 'OVERDUE',
-                      'badge-success': invoice.status === 'PAID',
-                      'badge-info': invoice.status === 'PARTIALLY_PAID'
-                    }">{{invoice.status}}</span>
-                  </td>
-                  <td>
-                    <button class="btn btn-sm btn-success" (click)="recordPaymentForInvoice(invoice)" 
-                            *ngIf="canEdit && invoice.status !== 'PAID'" title="Record Payment">
-                      <i class="fas fa-money-bill-wave"></i>
-                    </button>
-                    <button class="btn btn-sm btn-outline" (click)="viewInvoice(invoice)" title="View & Print Invoice">
-                      <i class="fas fa-eye"></i>
-                    </button>
-                    <button class="btn btn-sm btn-danger" (click)="deleteInvoice(invoice)" *ngIf="canEdit" title="Delete Invoice">
-                      <i class="fas fa-trash"></i>
-                    </button>
-                  </td>
-                </tr>
-                <tr *ngIf="filteredInvoices.length === 0">
-                  <td colspan="8" style="text-align: center; padding: 20px;">No invoices found</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <p-table 
+            [value]="filteredInvoices" 
+            [paginator]="true" 
+            [rows]="10" 
+            [showCurrentPageReport]="true"
+            [rowsPerPageOptions]="[10, 25, 50]"
+            currentPageReportTemplate="Showing {first} to {last} of {totalRecords} invoices"
+            styleClass="p-datatable-gridlines p-datatable-striped"
+            responsiveLayout="scroll">
+            
+            <ng-template pTemplate="header">
+              <tr>
+                <th pSortableColumn="customerName">
+                  Customer <p-sortIcon field="customerName"></p-sortIcon>
+                </th>
+                <th pSortableColumn="invoiceNumber">
+                  Invoice No. <p-sortIcon field="invoiceNumber"></p-sortIcon>
+                </th>
+                <th pSortableColumn="invoiceDate">
+                  Date <p-sortIcon field="invoiceDate"></p-sortIcon>
+                </th>
+                <th pSortableColumn="dueDate">
+                  Due Date <p-sortIcon field="dueDate"></p-sortIcon>
+                </th>
+                <th pSortableColumn="amount" style="width: 130px;">
+                  Amount <p-sortIcon field="amount"></p-sortIcon>
+                </th>
+                <th pSortableColumn="balance" style="width: 130px;">
+                  Balance <p-sortIcon field="balance"></p-sortIcon>
+                </th>
+                <th pSortableColumn="status" style="width: 130px;">
+                  Status <p-sortIcon field="status"></p-sortIcon>
+                </th>
+                <th style="width: 140px;">Actions</th>
+              </tr>
+            </ng-template>
+            
+            <ng-template pTemplate="body" let-invoice>
+              <tr>
+                <td>{{invoice.customerName}}</td>
+                <td>{{invoice.invoiceNumber}}</td>
+                <td>{{invoice.invoiceDate}}</td>
+                <td>{{invoice.dueDate}}</td>
+                <td>&#36;{{invoice.amount.toLocaleString('en-US', {minimumFractionDigits: 2})}}</td>
+                <td>&#36;{{invoice.balance.toLocaleString('en-US', {minimumFractionDigits: 2})}}</td>
+                <td>
+                  <p-tag 
+                    [value]="invoice.status" 
+                    [severity]="getInvoiceStatusSeverity(invoice.status)">
+                  </p-tag>
+                </td>
+                <td>
+                  <div style="display: flex; gap: 0.5rem;">
+                    <p-button 
+                      *ngIf="canEdit && canRecordPaymentInvoice(invoice)"
+                      icon="pi pi-dollar" 
+                      (onClick)="recordPaymentForInvoice(invoice)" 
+                      [text]="true" 
+                      [rounded]="true"
+                      severity="success"
+                      size="small"
+                      styleClass="p-button-icon-only">
+                    </p-button>
+                    <p-button 
+                      icon="pi pi-eye" 
+                      (onClick)="viewInvoice(invoice)" 
+                      [text]="true" 
+                      [rounded]="true"
+                      severity="info"
+                      size="small"
+                      styleClass="p-button-icon-only">
+                    </p-button>
+                    <p-button 
+                      *ngIf="canEdit && canReverseInvoice(invoice)"
+                      icon="pi pi-undo" 
+                      (onClick)="reverseInvoice(invoice)" 
+                      [text]="true" 
+                      [rounded]="true"
+                      severity="warning"
+                      size="small"
+                      styleClass="p-button-icon-only">
+                    </p-button>
+                  </div>
+                </td>
+              </tr>
+            </ng-template>
+            
+            <ng-template pTemplate="emptymessage">
+              <tr>
+                <td colspan="8" style="text-align: center; padding: 40px;">
+                  <i class="pi pi-inbox" style="font-size: 3rem; color: var(--text-secondary); margin-bottom: 10px; display: block;"></i>
+                  <span style="color: var(--text-secondary);">No invoices found</span>
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
         </div>
 
         <!-- Customers Tab -->
@@ -618,16 +671,6 @@ import * as XLSX from 'xlsx';
     .btn-outline:hover { background: #f5f5f5; }
     .btn-sm { padding: 4px 8px; font-size: 12px; }
     
-    .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
-    .modal-content { background: white; border-radius: 10px; width: 90%; max-width: 600px; max-height: 90vh; overflow-y: auto; }
-    .large-modal { max-width: 900px; }
-    .preview-modal { max-width: 1000px; }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid #e0e0e0; }
-    .modal-header h3 { margin: 0; color: #1a237e; }
-    .close-btn { background: none; border: none; font-size: 24px; cursor: pointer; color: #666; }
-    .modal-body { padding: 20px; }
-    .preview-body { padding: 30px; max-height: 70vh; overflow-y: auto; }
-    .modal-footer { padding: 20px; border-top: 1px solid #e0e0e0; display: flex; justify-content: flex-end; gap: 10px; }
     
     .form-group { margin-bottom: 15px; }
     .form-group label { display: block; margin-bottom: 5px; font-weight: 600; color: #333; }
@@ -822,7 +865,7 @@ export class AccountsReceivableComponent implements OnInit {
         this.invoices = data;
         this.updateInvoiceStatus();
         this.filterInvoices();
-        this.unpaidInvoices = this.invoices.filter(i => i.status !== 'PAID');
+        this.unpaidInvoices = this.invoices.filter(i => i.status !== 'PAID' && i.status !== 'REVERSED');
         this.calculateMetrics();
         this.calculateAgingAnalysis();
       },
@@ -847,7 +890,7 @@ export class AccountsReceivableComponent implements OnInit {
   updateInvoiceStatus() {
     const today = new Date();
     this.invoices.forEach(invoice => {
-      if (invoice.status !== 'PAID') {
+      if (invoice.status !== 'PAID' && invoice.status !== 'REVERSED') {
         const dueDate = new Date(invoice.dueDate);
         if (dueDate < today) {
           invoice.status = 'OVERDUE';
@@ -871,7 +914,7 @@ export class AccountsReceivableComponent implements OnInit {
 
   calculateMetrics() {
     this.metrics.totalReceivables = this.invoices
-      .filter(i => i.status !== 'PAID')
+      .filter(i => i.status !== 'PAID' && i.status !== 'REVERSED')
       .reduce((sum, i) => sum + i.balance, 0);
     
     this.metrics.overdue = this.invoices
@@ -883,7 +926,7 @@ export class AccountsReceivableComponent implements OnInit {
     this.metrics.dueThisWeek = this.invoices
       .filter(i => {
         const due = new Date(i.dueDate);
-        return i.status !== 'PAID' && due >= today && due <= nextWeek;
+        return i.status !== 'PAID' && i.status !== 'REVERSED' && due >= today && due <= nextWeek;
       })
       .reduce((sum, i) => sum + i.balance, 0);
   }
@@ -892,7 +935,7 @@ export class AccountsReceivableComponent implements OnInit {
     const today = new Date();
     this.agingAnalysis = { current: 0, days31to60: 0, days61to90: 0, over90: 0 };
     
-    this.invoices.filter(i => i.status !== 'PAID').forEach(invoice => {
+    this.invoices.filter(i => i.status !== 'PAID' && i.status !== 'REVERSED').forEach(invoice => {
       const dueDate = new Date(invoice.dueDate);
       const daysOverdue = Math.floor((today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
       
@@ -905,8 +948,16 @@ export class AccountsReceivableComponent implements OnInit {
 
   getCustomerTotalReceivable(customerId: string): number {
     return this.invoices
-      .filter(i => i.customerId === customerId && i.status !== 'PAID')
+      .filter(i => i.customerId === customerId && i.status !== 'PAID' && i.status !== 'REVERSED')
       .reduce((sum, i) => sum + i.balance, 0);
+  }
+
+  canRecordPaymentInvoice(invoice: any): boolean {
+    return invoice?.status === 'PENDING' || invoice?.status === 'OVERDUE' || invoice?.status === 'PARTIALLY_PAID';
+  }
+
+  canReverseInvoice(invoice: any): boolean {
+    return invoice?.status === 'PENDING' || invoice?.status === 'OVERDUE';
   }
 
   getAccountCode(accountId: number): string {
@@ -944,7 +995,7 @@ export class AccountsReceivableComponent implements OnInit {
 
   addItem() {
     if (!this.newItem.description || this.newItem.quantity <= 0 || this.newItem.unitPrice < 0) {
-      alert('Please fill in all item fields correctly');
+      appAlert('Please fill in all item fields correctly');
       return;
     }
 
@@ -983,7 +1034,7 @@ export class AccountsReceivableComponent implements OnInit {
 
   previewInvoice() {
     if (this.invoiceForm.items.length === 0) {
-      alert('Please add at least one item');
+      appAlert('Please add at least one item');
       return;
     }
 
@@ -1016,12 +1067,12 @@ export class AccountsReceivableComponent implements OnInit {
 
   saveInvoice() {
     if (!this.invoiceForm.customerId || !this.invoiceForm.invoiceNumber) {
-      alert('Please fill in all required fields');
+      appAlert('Please fill in all required fields');
       return;
     }
 
     if (this.invoiceForm.items.length === 0) {
-      alert('Please add at least one item to the invoice');
+      appAlert('Please add at least one item to the invoice');
       return;
     }
 
@@ -1055,25 +1106,25 @@ export class AccountsReceivableComponent implements OnInit {
     if (this.editingInvoice) {
       this.financeService.put(`ar/invoices/${this.editingInvoice.id}/with-items`, invoiceDTO).subscribe({
         next: () => {
-          alert('Invoice updated successfully!');
+          appAlert('Invoice updated successfully!');
           this.closeInvoiceModal();
           this.loadInvoices();
         },
         error: (error: any) => {
           console.error('Error updating invoice:', error);
-          alert('Error updating invoice');
+          appAlert('Error updating invoice');
         }
       });
     } else {
       this.financeService.post('ar/invoices/with-items', invoiceDTO).subscribe({
         next: () => {
-          alert('Invoice created successfully!');
+          appAlert('Invoice created successfully!');
           this.closeInvoiceModal();
           this.loadInvoices();
         },
         error: (error: any) => {
           console.error('Error creating invoice:', error);
-          alert('Error creating invoice');
+          appAlert('Error creating invoice');
         }
       });
     }
@@ -1107,7 +1158,7 @@ export class AccountsReceivableComponent implements OnInit {
 
   savePayment() {
     if (!this.paymentForm.invoiceId || !this.paymentForm.amount) {
-      alert('Please fill in all required fields');
+      appAlert('Please fill in all required fields');
       return;
     }
 
@@ -1116,7 +1167,7 @@ export class AccountsReceivableComponent implements OnInit {
         this.loadData();
         this.closePaymentModal();
       },
-      error: (err) => alert('Error recording payment: ' + err.message)
+      error: (err) => appAlert('Error recording payment: ' + err.message)
     });
   }
 
@@ -1160,13 +1211,40 @@ export class AccountsReceivableComponent implements OnInit {
     });
   }
 
-  deleteInvoice(invoice: any) {
-    if (confirm(`Delete invoice ${invoice.invoiceNumber}?`)) {
+  async deleteInvoice(invoice: any) {
+    if (await appConfirm(`Delete invoice ${invoice.invoiceNumber}?`)) {
       this.financeService.deleteARInvoice(invoice.id).subscribe({
         next: () => this.loadInvoices(),
-        error: (err) => alert('Error deleting invoice: ' + err.message)
+        error: (err) => appAlert('Error deleting invoice: ' + err.message)
       });
     }
+  }
+
+  async reverseInvoice(invoice: any) {
+    const reason = await appPrompt(
+      `Reverse invoice ${invoice.invoiceNumber}?\n\nThis will post a reversing journal entry.`,
+      '',
+      {
+        title: 'Reverse AR Invoice',
+        placeholder: 'Reason for reversal (optional)',
+        confirmText: 'Reverse'
+      }
+    );
+
+    if (reason === null) {
+      return;
+    }
+
+    this.financeService.reverseARInvoice(invoice.id, reason).subscribe({
+      next: () => {
+        appAlert(`Invoice ${invoice.invoiceNumber} reversed successfully`, 'success');
+        this.loadData();
+      },
+      error: (err) => {
+        const message = err?.error?.message || err?.message || 'Unknown error';
+        appAlert('Error reversing invoice: ' + message);
+      }
+    });
   }
 
   showAddCustomerModal() {
@@ -1187,7 +1265,7 @@ export class AccountsReceivableComponent implements OnInit {
 
   saveCustomer() {
     if (!this.customerForm.name) {
-      alert('Please enter customer name');
+      appAlert('Please enter customer name');
       return;
     }
 
@@ -1197,7 +1275,7 @@ export class AccountsReceivableComponent implements OnInit {
           this.loadCustomers();
           this.closeCustomerModal();
         },
-        error: (err) => alert('Error updating customer: ' + err.message)
+        error: (err) => appAlert('Error updating customer: ' + err.message)
       });
     } else {
       this.financeService.createCustomer(this.customerForm).subscribe({
@@ -1205,7 +1283,7 @@ export class AccountsReceivableComponent implements OnInit {
           this.loadCustomers();
           this.closeCustomerModal();
         },
-        error: (err) => alert('Error creating customer: ' + err.message)
+        error: (err) => appAlert('Error creating customer: ' + err.message)
       });
     }
   }
@@ -1216,11 +1294,11 @@ export class AccountsReceivableComponent implements OnInit {
     this.showCustomerModal = true;
   }
 
-  deleteCustomer(customer: any) {
-    if (confirm(`Delete customer ${customer.name}?`)) {
+  async deleteCustomer(customer: any) {
+    if (await appConfirm(`Delete customer ${customer.name}?`)) {
       this.financeService.deleteCustomer(customer.id).subscribe({
         next: () => this.loadCustomers(),
-        error: (err) => alert('Error deleting customer: ' + err.message)
+        error: (err) => appAlert('Error deleting customer: ' + err.message)
       });
     }
   }
@@ -1228,15 +1306,15 @@ export class AccountsReceivableComponent implements OnInit {
   sendReminders() {
     const overdueCount = this.invoices.filter(i => i.status === 'OVERDUE').length;
     if (overdueCount > 0) {
-      alert(`Sending reminders to ${overdueCount} customers with overdue invoices...`);
+      appAlert(`Sending reminders to ${overdueCount} customers with overdue invoices...`);
     } else {
-      alert('No overdue invoices found');
+      appAlert('No overdue invoices found');
     }
   }
 
   exportData() {
     if (!this.filteredInvoices || this.filteredInvoices.length === 0) {
-      alert('No invoices to export. Please add invoices first.');
+      appAlert('No invoices to export. Please add invoices first.');
       return;
     }
 
@@ -1281,4 +1359,17 @@ export class AccountsReceivableComponent implements OnInit {
     // Save file
     XLSX.writeFile(wb, filename);
   }
+
+  getInvoiceStatusSeverity(status: string): 'success' | 'warning' | 'danger' | 'info' {
+    switch(status) {
+      case 'PAID': return 'success';
+      case 'PENDING': return 'warning';
+      case 'OVERDUE': return 'danger';
+      case 'PARTIALLY_PAID': return 'info';
+      case 'REVERSED': return 'info';
+      default: return 'info';
+    }
+  }
 }
+
+

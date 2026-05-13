@@ -34,7 +34,7 @@ public class FixedAssetService {
         return fixedAssetRepository.findAll();
     }
     
-    public FixedAsset getAssetById(Long id) {
+    public FixedAsset getAssetById(String id) {
         return fixedAssetRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Asset not found"));
     }
@@ -59,7 +59,7 @@ public class FixedAssetService {
     }
     
     @Transactional
-    public FixedAsset updateAsset(Long id, FixedAsset updatedAsset) {
+    public FixedAsset updateAsset(String id, FixedAsset updatedAsset) {
         FixedAsset existing = getAssetById(id);
         
         existing.setAssetName(updatedAsset.getAssetName());
@@ -73,12 +73,16 @@ public class FixedAssetService {
     }
     
     @Transactional
-    public void deleteAsset(Long id) {
-        fixedAssetRepository.deleteById(id);
+    public void deleteAsset(String id) {
+        FixedAsset asset = getAssetById(id);
+
+        throw new RuntimeException(
+                "Fixed assets are posted to the ledger at acquisition and cannot be deleted. Use disposal workflow instead: "
+                        + asset.getAssetCode());
     }
     
     @Transactional
-    public void recordDepreciation(Long assetId, LocalDate depreciationDate) {
+    public void recordDepreciation(String assetId, LocalDate depreciationDate) {
         FixedAsset asset = getAssetById(assetId);
         
         if (asset.getStatus() != FixedAsset.AssetStatus.ACTIVE) {
@@ -107,7 +111,7 @@ public class FixedAssetService {
     }
     
     @Transactional
-    public void disposeAsset(Long assetId, LocalDate disposalDate, BigDecimal disposalAmount) {
+    public void disposeAsset(String assetId, LocalDate disposalDate, BigDecimal disposalAmount) {
         FixedAsset asset = getAssetById(assetId);
         
         asset.setStatus(FixedAsset.AssetStatus.DISPOSED);

@@ -27,7 +27,7 @@ public class UserService {
         return users;
     }
     
-    public User getUserById(Long id) {
+    public User getUserById(String id) {
         return userRepository.findById(id)
             .orElseThrow(() -> new RuntimeException("User not found"));
     }
@@ -38,40 +38,71 @@ public class UserService {
     }
     
     public User createUser(User user) {
+        if (user == null) {
+            throw new IllegalArgumentException("User payload is required");
+        }
+
+        String normalizedUsername = normalizeLoginField(user.getUsername());
+        String normalizedEmail = normalizeLoginField(user.getEmail());
+        String rawPassword = user.getPassword() == null ? null : user.getPassword().trim();
+
+        if (normalizedUsername == null) {
+            throw new IllegalArgumentException("Username is required");
+        }
+
+        if (normalizedEmail == null) {
+            throw new IllegalArgumentException("Email is required");
+        }
+
+        if (rawPassword == null || rawPassword.isEmpty()) {
+            throw new IllegalArgumentException("Password is required");
+        }
+
         // Validate username uniqueness
-        if (userRepository.existsByUsername(user.getUsername())) {
+        if (userRepository.existsByUsernameIgnoreCase(normalizedUsername)) {
             throw new IllegalArgumentException("Username already exists");
         }
         
         // Validate email uniqueness
-        if (userRepository.existsByEmail(user.getEmail())) {
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new IllegalArgumentException("Email already exists");
         }
+
+        user.setUsername(normalizedUsername);
+        user.setEmail(normalizedEmail);
         
         // Encode password
-        user.setPassword(passwordEncoder.encode(user.getPassword()));
+        user.setPassword(passwordEncoder.encode(rawPassword));
+        if (user.getRole() == null) {
+            user.setRole(User.UserRole.ASSISTANT_ACCOUNTANT);
+        }
         user.setCreatedDate(LocalDateTime.now());
+        if (user.getStatus() == null) {
+            user.setStatus(User.UserStatus.ACTIVE);
+        }
         
         return userRepository.save(user);
     }
     
-    public User updateUser(Long id, User userDetails) {
+    public User updateUser(String id, User userDetails) {
         User user = getUserById(id);
         
         // Update only if username changed and not already taken
-        if (userDetails.getUsername() != null && !user.getUsername().equals(userDetails.getUsername())) {
-            if (userRepository.existsByUsername(userDetails.getUsername())) {
+        String normalizedUsername = normalizeLoginField(userDetails.getUsername());
+        if (normalizedUsername != null && !user.getUsername().equalsIgnoreCase(normalizedUsername)) {
+            if (userRepository.existsByUsernameIgnoreCase(normalizedUsername)) {
                 throw new IllegalArgumentException("Username already exists");
             }
-            user.setUsername(userDetails.getUsername());
+            user.setUsername(normalizedUsername);
         }
         
         // Update only if email changed and not already taken
-        if (userDetails.getEmail() != null && !user.getEmail().equals(userDetails.getEmail())) {
-            if (userRepository.existsByEmail(userDetails.getEmail())) {
+        String normalizedEmail = normalizeLoginField(userDetails.getEmail());
+        if (normalizedEmail != null && !user.getEmail().equalsIgnoreCase(normalizedEmail)) {
+            if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
                 throw new IllegalArgumentException("Email already exists");
             }
-            user.setEmail(userDetails.getEmail());
+            user.setEmail(normalizedEmail);
         }
         
         // Update other fields only if provided (not null and not empty)
@@ -103,12 +134,12 @@ public class UserService {
         return userRepository.save(user);
     }
     
-    public void deleteUser(Long id) {
+    public void deleteUser(String id) {
         User user = getUserById(id);
         userRepository.delete(user);
     }
     
-    public User changePassword(Long id, String newPassword) {
+    public User changePassword(String id, String newPassword) {
         User user = getUserById(id);
         user.setPassword(passwordEncoder.encode(newPassword));
         return userRepository.save(user);
@@ -126,5 +157,22 @@ public class UserService {
     
     public List<User> getUsersByStatus(User.UserStatus status) {
         return userRepository.findByStatus(status);
+    }
+
+    public boolean hasAnyUser() {
+        return userRepository.count() > 0;
+    }
+
+    public boolean hasAdminUser() {
+        return userRepository.existsByRole(User.UserRole.ADMIN)
+            || userRepository.existsByRole(User.UserRole.SYSTEM_ADMIN);
+    }
+
+    private String normalizeLoginField(String value) {
+        if (value == null) {
+            return null;
+        }
+        String normalized = value.trim().toLowerCase();
+        return normalized.isEmpty() ? null : normalized;
     }
 }

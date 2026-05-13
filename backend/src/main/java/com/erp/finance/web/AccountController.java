@@ -32,14 +32,14 @@ public class AccountController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Account> getById(@PathVariable("id") Long id) {
+    public ResponseEntity<Account> getById(@PathVariable("id") String id) {
         return accounts.findById(id)
             .map(ResponseEntity::ok)
             .orElse(ResponseEntity.notFound().build());
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Account> update(@PathVariable("id") Long id, @Valid @RequestBody Account account) {
+    public ResponseEntity<Account> update(@PathVariable("id") String id, @Valid @RequestBody Account account) {
         if (!accounts.existsById(id)) {
             return ResponseEntity.notFound().build();
         }
@@ -49,7 +49,7 @@ public class AccountController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable("id") Long id) {
+    public ResponseEntity<Void> delete(@PathVariable("id") String id) {
         if (!accounts.existsById(id)) {
             return ResponseEntity.notFound().build();
         }

@@ -40,9 +40,9 @@ public class ReconController {
     }
 
     @PostMapping("/{id}/resolve")
-    public ResponseEntity<ReconItem> resolve(@PathVariable("id") Long id,
-                                             @RequestParam("journalId") Long journalId,
-                                             @RequestParam("journalLineId") Long journalLineId,
+    public ResponseEntity<ReconItem> resolve(@PathVariable("id") String id,
+                                             @RequestParam("journalId") String journalId,
+                                             @RequestParam("journalLineId") String journalLineId,
                                              @RequestParam(value = "variance", required = false) java.math.BigDecimal variance) {
         java.util.Optional<ReconItem> opt = reconItems.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();

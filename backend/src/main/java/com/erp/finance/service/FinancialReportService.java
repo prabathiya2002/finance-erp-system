@@ -33,7 +33,7 @@ public class FinancialReportService {
             startDate, endDate, JournalStatus.POSTED);
         
         // Calculate account balances for the period
-        Map<Long, BigDecimal> accountBalances = calculateAccountBalances(journals);
+        Map<String, BigDecimal> accountBalances = calculateAccountBalances(journals);
         
         // Revenue section
         List<Map<String, Object>> revenues = new ArrayList<>();
@@ -98,7 +98,7 @@ public class FinancialReportService {
             LocalDate.of(2000, 1, 1), asOfDate, JournalStatus.POSTED);
         
         // Calculate cumulative account balances up to the date
-        Map<Long, BigDecimal> accountBalances = calculateAccountBalances(journals);
+        Map<String, BigDecimal> accountBalances = calculateAccountBalances(journals);
         
         // Assets section
         List<Map<String, Object>> assets = new ArrayList<>();
@@ -190,7 +190,7 @@ public class FinancialReportService {
         List<JournalEntry> journals = journalRepository.findByDateBetweenAndStatus(
             LocalDate.of(2000, 1, 1), asOfDate, JournalStatus.POSTED);
         
-        Map<Long, BigDecimal> accountBalances = calculateAccountBalances(journals);
+        Map<String, BigDecimal> accountBalances = calculateAccountBalances(journals);
         
         List<Map<String, Object>> accounts = new ArrayList<>();
         BigDecimal totalDebit = BigDecimal.ZERO;
@@ -259,7 +259,7 @@ public class FinancialReportService {
             .findFirst();
         
         if (cashAccountOpt.isPresent()) {
-            Long cashAccountId = cashAccountOpt.get().getId();
+            String cashAccountId = cashAccountOpt.get().getId();
             
             for (JournalEntry journal : journals) {
                 for (JournalLine line : journal.getLines()) {
@@ -307,7 +307,7 @@ public class FinancialReportService {
     /**
      * Generate General Ledger Report for a specific account
      */
-    public Map<String, Object> generateAccountLedger(Long accountId, LocalDate startDate, LocalDate endDate) {
+    public Map<String, Object> generateAccountLedger(String accountId, LocalDate startDate, LocalDate endDate) {
         Map<String, Object> report = new HashMap<>();
         
         Account account = accountRepository.findById(accountId)
@@ -328,7 +328,9 @@ public class FinancialReportService {
                     transaction.put("debit", line.getDebit());
                     transaction.put("credit", line.getCredit());
                     
-                    BigDecimal change = line.getDebit().subtract(line.getCredit());
+                    BigDecimal change = isDebitNormal(account.getType())
+                            ? line.getDebit().subtract(line.getCredit())
+                            : line.getCredit().subtract(line.getDebit());
                     runningBalance = runningBalance.add(change);
                     transaction.put("balance", runningBalance);
                     
@@ -352,13 +354,23 @@ public class FinancialReportService {
     /**
      * Helper method to calculate account balances from journal entries
      */
-    private Map<Long, BigDecimal> calculateAccountBalances(List<JournalEntry> journals) {
-        Map<Long, BigDecimal> balances = new HashMap<>();
+    private Map<String, BigDecimal> calculateAccountBalances(List<JournalEntry> journals) {
+        Map<String, BigDecimal> balances = new HashMap<>();
+        Map<String, AccountType> accountTypes = new HashMap<>();
+        for (Account account : accountRepository.findAll()) {
+            accountTypes.put(account.getId(), account.getType());
+        }
         
         for (JournalEntry journal : journals) {
             for (JournalLine line : journal.getLines()) {
-                Long accountId = line.getAccountId();
-                BigDecimal change = line.getDebit().subtract(line.getCredit());
+                String accountId = line.getAccountId();
+                AccountType type = accountTypes.get(accountId);
+                if (type == null) {
+                    continue;
+                }
+                BigDecimal change = isDebitNormal(type)
+                        ? line.getDebit().subtract(line.getCredit())
+                        : line.getCredit().subtract(line.getDebit());
                 balances.merge(accountId, change, BigDecimal::add);
             }
         }
@@ -369,7 +381,7 @@ public class FinancialReportService {
     /**
      * Calculate retained earnings (accumulated net income)
      */
-    private BigDecimal calculateRetainedEarnings(LocalDate asOfDate, Map<Long, BigDecimal> accountBalances) {
+    private BigDecimal calculateRetainedEarnings(LocalDate asOfDate, Map<String, BigDecimal> accountBalances) {
         List<Account> allAccounts = new ArrayList<>();
         accountRepository.findAll().forEach(allAccounts::add);
         

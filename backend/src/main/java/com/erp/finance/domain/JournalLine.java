@@ -1,40 +1,34 @@
 package com.erp.finance.domain;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
-import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import org.springframework.data.annotation.Transient;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.annotation.Id;
 import java.math.BigDecimal;
 
-@Entity
-@Table(name = "journal_lines")
+@Document(collection = "journal_lines")
 public class JournalLine {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "journal_id")
-    @JsonBackReference
+    @Transient
+    @JsonIgnore
     private JournalEntry journal;
 
-    @Column(nullable = false)
-    private Long accountId;
-
-    @Column(nullable = false)
+    private String accountId;
     private BigDecimal debit = BigDecimal.ZERO;
-
-    @Column(nullable = false)
     private BigDecimal credit = BigDecimal.ZERO;
 
     private String description;
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
 
     public JournalEntry getJournal() { return journal; }
     public void setJournal(JournalEntry journal) { this.journal = journal; }
 
-    public Long getAccountId() { return accountId; }
-    public void setAccountId(Long accountId) { this.accountId = accountId; }
+    public String getAccountId() { return accountId; }
+    public void setAccountId(String accountId) { this.accountId = accountId; }
 
     public BigDecimal getDebit() { return debit; }
     public void setDebit(BigDecimal debit) { this.debit = debit; }

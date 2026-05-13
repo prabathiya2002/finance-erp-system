@@ -46,7 +46,7 @@ public class APService {
         return invoices;
     }
 
-    public APInvoice getInvoiceById(Long id) {
+    public APInvoice getInvoiceById(String id) {
         APInvoice invoice = apInvoiceRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Invoice not found"));
         vendorRepository.findById(invoice.getVendorId()).ifPresent(vendor -> {
@@ -186,30 +186,122 @@ public class APService {
     }
 
     @Transactional
-    public APInvoice updateInvoice(Long id, APInvoice updatedInvoice) {
+    public APInvoice updateInvoice(String id, APInvoice updatedInvoice) {
         APInvoice existing = apInvoiceRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Invoice not found"));
+
+        if (existing.getStatus() == APInvoice.InvoiceStatus.REVERSED) {
+            throw new RuntimeException("Cannot edit a reversed invoice");
+        }
+
+        if (existing.getStatus() == APInvoice.InvoiceStatus.PAID) {
+            throw new RuntimeException("Cannot edit an invoice after payment");
+        }
+
+        if (updatedInvoice.getAmount() != null && existing.getAmount() != null
+                && updatedInvoice.getAmount().compareTo(existing.getAmount()) != 0) {
+            throw new RuntimeException("Cannot change invoice amount after posting; create an adjustment entry");
+        }
         
         existing.setVendorId(updatedInvoice.getVendorId());
         existing.setInvoiceNumber(updatedInvoice.getInvoiceNumber());
         existing.setInvoiceDate(updatedInvoice.getInvoiceDate());
         existing.setDueDate(updatedInvoice.getDueDate());
-        existing.setAmount(updatedInvoice.getAmount());
         existing.setDescription(updatedInvoice.getDescription());
-        existing.setStatus(updatedInvoice.getStatus());
+
+        // Preserve posted financial and settlement state.
+        existing.setAmount(existing.getAmount());
+        existing.setStatus(existing.getStatus());
         
         return apInvoiceRepository.save(existing);
     }
 
     @Transactional
-    public void deleteInvoice(Long id) {
-        apInvoiceRepository.deleteById(id);
+    public void deleteInvoice(String id) {
+        APInvoice invoice = apInvoiceRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Invoice not found"));
+
+        throw new RuntimeException(
+            "AP invoices are posted to the ledger at creation and cannot be deleted. Create a reversing journal/credit note instead: "
+                + invoice.getInvoiceNumber());
     }
 
     @Transactional
-    public void payInvoice(Long id) {
+    public APInvoice reverseInvoice(String id, String reason) {
         APInvoice invoice = apInvoiceRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Invoice not found"));
+
+        if (invoice.getStatus() == APInvoice.InvoiceStatus.REVERSED) {
+            throw new RuntimeException("Invoice is already reversed");
+        }
+
+        if (invoice.getStatus() == APInvoice.InvoiceStatus.PAID) {
+            throw new RuntimeException("Cannot reverse a paid AP invoice. Reverse payment first.");
+        }
+
+        Account expenseAccount = findOrCreateAccount("5000", "Operating Expenses", AccountType.EXPENSE);
+
+        Vendor vendor = vendorRepository.findById(invoice.getVendorId())
+                .orElseThrow(() -> new RuntimeException("Vendor not found"));
+
+        Account vendorAccount;
+        if (vendor.getAccountId() != null) {
+            vendorAccount = accountRepository.findById(vendor.getAccountId())
+                    .orElseThrow(() -> new RuntimeException("Vendor account not found"));
+        } else {
+            vendorAccount = findOrCreateAccount("2100", "Accounts Payable - Control", AccountType.LIABILITY);
+        }
+
+        LocalDate reversalDate = LocalDate.now();
+        String reversalNote = (reason == null || reason.isBlank()) ? "Reversal" : reason.trim();
+
+        JournalEntry journal = new JournalEntry();
+        journal.setDate(reversalDate);
+        journal.setPeriod(reversalDate.format(DateTimeFormatter.ofPattern("yyyy-MM")));
+        journal.setStatus(JournalStatus.POSTED);
+
+        // Reverse original AP invoice posting: Dr AP, Cr Expense.
+        JournalLine apDebitLine = new JournalLine();
+        apDebitLine.setJournal(journal);
+        apDebitLine.setAccountId(vendorAccount.getId());
+        apDebitLine.setDebit(invoice.getAmount());
+        apDebitLine.setCredit(BigDecimal.ZERO);
+        apDebitLine.setDescription("AP Invoice Reversal: " + invoice.getInvoiceNumber() + " - " + vendor.getName());
+
+        JournalLine expenseCreditLine = new JournalLine();
+        expenseCreditLine.setJournal(journal);
+        expenseCreditLine.setAccountId(expenseAccount.getId());
+        expenseCreditLine.setDebit(BigDecimal.ZERO);
+        expenseCreditLine.setCredit(invoice.getAmount());
+        expenseCreditLine.setDescription("AP Invoice Reversal: " + invoice.getInvoiceNumber() + " - " + reversalNote);
+
+        journal.getLines().add(apDebitLine);
+        journal.getLines().add(expenseCreditLine);
+        journalRepository.save(journal);
+
+        postingService.applyLineToAccount(apDebitLine);
+        postingService.applyLineToAccount(expenseCreditLine);
+
+        invoice.setStatus(APInvoice.InvoiceStatus.REVERSED);
+        return apInvoiceRepository.save(invoice);
+    }
+
+    @Transactional
+    public void payInvoice(String id) {
+        APInvoice invoice = apInvoiceRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Invoice not found"));
+
+        if (invoice.getStatus() == APInvoice.InvoiceStatus.REVERSED) {
+            throw new RuntimeException("Cannot pay a reversed invoice");
+        }
+
+        if (invoice.getStatus() == APInvoice.InvoiceStatus.PAID) {
+            throw new RuntimeException("Invoice is already paid");
+        }
+
+        if (invoice.getAmount() == null || invoice.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new RuntimeException("Invoice amount must be greater than zero");
+        }
         
         invoice.setStatus(APInvoice.InvoiceStatus.PAID);
         apInvoiceRepository.save(invoice);
@@ -221,7 +313,12 @@ public class APService {
         payment.setAmount(invoice.getAmount());
         payment.setPaymentMethod("System");
         payment.setReference("Payment-" + id);
+        payment.setInvoiceNumber(invoice.getInvoiceNumber());
+        vendorRepository.findById(invoice.getVendorId()).ifPresent(vendor -> payment.setVendorName(vendor.getName()));
         apPaymentRepository.save(payment);
+
+        // Post payment to GL: Dr AP, Cr Cash
+        createAPPaymentJournalEntry(payment, invoice);
     }
 
     public List<APPayment> getPaymentHistory() {
@@ -254,7 +351,7 @@ public class APService {
         return vendors;
     }
 
-    public Vendor getVendorById(Long id) {
+    public Vendor getVendorById(String id) {
         return vendorRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Vendor not found"));
     }
@@ -281,7 +378,7 @@ public class APService {
     }
 
     @Transactional
-    public Vendor updateVendor(Long id, Vendor updatedVendor) {
+    public Vendor updateVendor(String id, Vendor updatedVendor) {
         Vendor existing = vendorRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Vendor not found"));
         
@@ -296,7 +393,7 @@ public class APService {
     }
 
     @Transactional
-    public void deleteVendor(Long id) {
+    public void deleteVendor(String id) {
         vendorRepository.deleteById(id);
     }
 }

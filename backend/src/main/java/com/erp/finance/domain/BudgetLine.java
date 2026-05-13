@@ -1,31 +1,19 @@
 package com.erp.finance.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.annotation.Id;
 import java.math.BigDecimal;
 
-@Entity
-@Table(name = "budget_lines")
+@Document(collection = "budget_lines")
 public class BudgetLine {
     
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
     
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "budget_id", nullable = false)
     private Budget budget;
-    
-    @Column(nullable = false)
-    private Long accountId;
-    
-    @Column(nullable = false, precision = 15, scale = 2)
+    private String accountId;
     private BigDecimal amount;
-    
-    @Column(length = 500)
     private String notes;
-    
-    @Column(nullable = false)
-    @Enumerated(EnumType.STRING)
     private LineType lineType;
     
     public enum LineType {
@@ -41,11 +29,11 @@ public class BudgetLine {
     }
     
     // Getters and Setters
-    public Long getId() {
+    public String getId() {
         return id;
     }
     
-    public void setId(Long id) {
+    public void setId(String id) {
         this.id = id;
     }
     
@@ -57,11 +45,11 @@ public class BudgetLine {
         this.budget = budget;
     }
     
-    public Long getAccountId() {
+    public String getAccountId() {
         return accountId;
     }
     
-    public void setAccountId(Long accountId) {
+    public void setAccountId(String accountId) {
         this.accountId = accountId;
     }
     

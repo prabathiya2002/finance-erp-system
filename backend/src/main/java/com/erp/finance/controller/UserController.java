@@ -27,7 +27,7 @@ public class UserController {
     }
     
     @GetMapping("/{id}")
-    public ResponseEntity<User> getUserById(@PathVariable Long id) {
+    public ResponseEntity<User> getUserById(@PathVariable String id) {
         User user = userService.getUserById(id);
         user.setPassword(null);
         return ResponseEntity.ok(user);
@@ -52,7 +52,7 @@ public class UserController {
     }
     
     @PutMapping("/{id}")
-    public ResponseEntity<?> updateUser(@PathVariable("id") Long id, @RequestBody User user) {
+    public ResponseEntity<?> updateUser(@PathVariable("id") String id, @RequestBody User user) {
         try {
             User updated = userService.updateUser(id, user);
             updated.setPassword(null);
@@ -71,7 +71,7 @@ public class UserController {
     }
     
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteUser(@PathVariable String id) {
         try {
             userService.deleteUser(id);
             return ResponseEntity.noContent().build();
@@ -81,7 +81,7 @@ public class UserController {
     }
     
     @PostMapping("/{id}/change-password")
-    public ResponseEntity<User> changePassword(@PathVariable Long id, @RequestBody Map<String, String> request) {
+    public ResponseEntity<User> changePassword(@PathVariable String id, @RequestBody Map<String, String> request) {
         try {
             String newPassword = request.get("newPassword");
             User updated = userService.changePassword(id, newPassword);

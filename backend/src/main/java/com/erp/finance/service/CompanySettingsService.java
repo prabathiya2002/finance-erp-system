@@ -24,6 +24,16 @@ public class CompanySettingsService {
     }
     
     public CompanySettings saveCompanySettings(CompanySettings settings) {
+        if (settings == null) {
+            throw new IllegalArgumentException("Company settings payload is required");
+        }
+
+        if (settings.getCompanyName() == null || settings.getCompanyName().trim().isEmpty()) {
+            throw new IllegalArgumentException("Company name is required");
+        }
+
+        settings.setCompanyName(settings.getCompanyName().trim());
+
         List<CompanySettings> existing = companySettingsRepository.findAll();
         
         if (!existing.isEmpty()) {

@@ -1,3 +1,4 @@
+﻿import { appAlert, appConfirm, appPrompt } from './utils/app-feedback';
 // Import necessary Angular modules and libraries
 import { Component, OnInit } from '@angular/core';  // Core Angular decorators and lifecycle hook
 import { CommonModule } from '@angular/common';      // Common Angular directives like *ngIf, *ngFor
@@ -521,7 +522,7 @@ export class BudgetComponent implements OnInit {
   canEdit = false;      // Whether current user can create/edit budgets
   
   // === CONFIGURATION ===
-  private apiUrl = 'http://localhost:8080/api';  // Backend API base URL
+  private apiUrl = '/api';  // Backend API base URL
   
   // Constructor: Angular injects HttpClient so we can make API calls
   constructor(private http: HttpClient) {}
@@ -659,13 +660,13 @@ export class BudgetComponent implements OnInit {
     
     request.subscribe({
       next: () => {
-        alert(`Budget ${this.isEditMode ? 'updated' : 'created'} successfully!`);
+        appAlert(`Budget ${this.isEditMode ? 'updated' : 'created'} successfully!`);
         this.loadBudgets();              // Reload the list to show changes
         this.showBudgetModal = false;    // Close the modal
       },
       error: (error) => {
         console.error('Error saving budget:', error);
-        alert('Error saving budget. Please try again.');
+        appAlert('Error saving budget. Please try again.');
       }
     });
   }
@@ -673,16 +674,16 @@ export class BudgetComponent implements OnInit {
   // Delete a budget permanently from the database
   // NOTE: Only DRAFT budgets can be deleted (backend enforces this rule)
   // Approved or active budgets cannot be deleted for audit trail reasons
-  deleteBudget(budget: Budget) {
-    if (confirm(`Are you sure you want to delete budget "${budget.name}"?`)) {
+  async deleteBudget(budget: Budget) {
+    if (await appConfirm(`Are you sure you want to delete budget "${budget.name}"?`)) {
       this.http.delete(`${this.apiUrl}/budgets/${budget.id}`).subscribe({
         next: () => {
-          alert('Budget deleted successfully!');
+          appAlert('Budget deleted successfully!');
           this.loadBudgets();  // Refresh the list
         },
         error: (error) => {
           console.error('Error deleting budget:', error);
-          alert('Error deleting budget. Only draft budgets can be deleted.');
+          appAlert('Error deleting budget. Only draft budgets can be deleted.');
         }
       });
     }
@@ -694,12 +695,12 @@ export class BudgetComponent implements OnInit {
   submitBudget(budget: Budget) {
     this.http.post<Budget>(`${this.apiUrl}/budgets/${budget.id}/submit`, {}).subscribe({
       next: () => {
-        alert('Budget submitted for approval!');
+        appAlert('Budget submitted for approval!');
         this.loadBudgets();  // Reload to show new status
       },
       error: (error) => {
         console.error('Error submitting budget:', error);
-        alert('Error submitting budget. Ensure budget has at least one line item.');
+        appAlert('Error submitting budget. Ensure budget has at least one line item.');
       }
     });
   }
@@ -707,17 +708,17 @@ export class BudgetComponent implements OnInit {
   // Approve a budget
   // Changes status from SUBMITTED → APPROVED
   // Records who approved it and when
-  approveBudget(budget: Budget) {
-    const approver = prompt('Enter approver name:');  // Ask for approver's name
+  async approveBudget(budget: Budget) {
+    const approver = await appPrompt('Enter approver name:', '', { title: 'Approve Budget', confirmText: 'Approve' });  // Ask for approver's name
     if (approver) {
       this.http.post<Budget>(`${this.apiUrl}/budgets/${budget.id}/approve`, { approvedBy: approver }).subscribe({
         next: () => {
-          alert('Budget approved!');
+          appAlert('Budget approved!');
           this.loadBudgets();  // Reload to show new status
         },
         error: (error) => {
           console.error('Error approving budget:', error);
-          alert('Error approving budget.');
+          appAlert('Error approving budget.');
         }
       });
     }
@@ -729,12 +730,12 @@ export class BudgetComponent implements OnInit {
   activateBudget(budget: Budget) {
     this.http.post<Budget>(`${this.apiUrl}/budgets/${budget.id}/activate`, {}).subscribe({
       next: () => {
-        alert('Budget activated!');
+        appAlert('Budget activated!');
         this.loadBudgets();  // Reload to show new status
       },
       error: (error) => {
         console.error('Error activating budget:', error);
-        alert('Error activating budget.');
+        appAlert('Error activating budget.');
       }
     });
   }
@@ -751,7 +752,7 @@ export class BudgetComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading variance analysis:', error);
-        alert('Error loading variance analysis.');
+        appAlert('Error loading variance analysis.');
       }
     });
   }
@@ -783,7 +784,7 @@ export class BudgetComponent implements OnInit {
   
   exportBudgets() {
     if (!this.filteredBudgets || this.filteredBudgets.length === 0) {
-      alert('No budgets to export. Please create budgets first.');
+      appAlert('No budgets to export. Please create budgets first.');
       return;
     }
 
@@ -858,3 +859,5 @@ export class BudgetComponent implements OnInit {
     };
   }
 }
+
+

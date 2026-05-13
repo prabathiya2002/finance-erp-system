@@ -32,18 +32,12 @@ public class JournalController {
 
     @PostMapping
     public ResponseEntity<JournalEntry> create(@Valid @RequestBody JournalEntry entry) {
-        // lines cascade via JPA; ensure bidirectional linkage
-        if (entry.getLines() != null) {
-            for (JournalLine line : entry.getLines()) {
-                line.setJournal(entry);
-            }
-        }
         JournalEntry saved = journals.save(entry);
         return ResponseEntity.created(URI.create("/api/journals/" + saved.getId())).body(saved);
     }
 
     @PostMapping("/{id}/approve")
-    public ResponseEntity<?> approve(@PathVariable("id") Long id) {
+    public ResponseEntity<?> approve(@PathVariable("id") String id) {
         try {
             System.out.println("=== APPROVE CALLED FOR JOURNAL ID: " + id + " ===");
             
@@ -80,7 +74,7 @@ public class JournalController {
     }
 
     @PostMapping("/{id}/post")
-    public ResponseEntity<JournalEntry> post(@PathVariable("id") Long id) {
+    public ResponseEntity<JournalEntry> post(@PathVariable("id") String id) {
         java.util.Optional<JournalEntry> opt = journals.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         JournalEntry je = opt.get();
@@ -104,10 +98,19 @@ public class JournalController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable("id") Long id) {
-        if (!journals.existsById(id)) {
+    public ResponseEntity<Void> delete(@PathVariable("id") String id) {
+        java.util.Optional<JournalEntry> opt = journals.findById(id);
+        if (opt.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
+
+        JournalEntry journal = opt.get();
+        if (journal.getStatus() == JournalStatus.POSTED && journal.getLines() != null) {
+            for (JournalLine line : journal.getLines()) {
+                posting.reverseLineFromAccount(line);
+            }
+        }
+
         journals.deleteById(id);
         return ResponseEntity.noContent().build();
     }

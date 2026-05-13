@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AccountsService, JournalsService } from './services';
 import { AuthService } from './auth.service';
+import { appConfirm } from './utils/app-feedback';
 import * as XLSX from 'xlsx';
 
 @Component({
@@ -14,17 +15,28 @@ import * as XLSX from 'xlsx';
       <div class="header-content">
         <h1><i class="fas fa-book"></i> Chart of Accounts</h1>
         <div class="header-actions">
+          <button class="btn btn-outline" (click)="exportAccounts()">
+            <i class="fas fa-file-export"></i> Export
+          </button>
+          <label class="btn btn-outline import-label">
+            <i class="fas fa-file-import"></i> Import
+            <input type="file" accept=".xlsx,.xls,.csv" (change)="importAccounts($event)" style="display:none" />
+          </label>
+          <button class="btn btn-outline" (click)="loadSampleData()" *ngIf="canEdit">
+            <i class="fas fa-database"></i> Add Sample Accounts
+          </button>
           <button class="btn btn-primary" (click)="openAddModal()" *ngIf="canEdit">
             <i class="fas fa-plus"></i> Add Account
           </button>
-          <button class="btn btn-success" (click)="exportAccounts()">
-            <i class="fas fa-file-export"></i> Export
-          </button>
-          <button class="btn btn-info" (click)="loadSampleData()" *ngIf="canEdit">
-            <i class="fas fa-download"></i> Load Sample
-          </button>
         </div>
       </div>
+    </div>
+
+    <div *ngIf="notificationMessage" class="notification-banner" [class]="'notification-banner ' + notificationType">
+      <span>{{notificationMessage}}</span>
+      <button type="button" class="notification-close" (click)="clearNotification()" aria-label="Close notification">
+        <i class="fas fa-times"></i>
+      </button>
     </div>
 
     <!-- Search and Filters -->
@@ -81,7 +93,12 @@ import * as XLSX from 'xlsx';
           <tbody>
             <tr *ngFor="let account of filteredAccounts">
               <td><strong>{{account.code}}</strong></td>
-              <td>{{account.name}}</td>
+              <td>
+                <div class="account-name-cell">
+                  <i [class]="getTypeIcon(account.type) + ' account-row-icon'"></i>
+                  <span class="account-name-text">{{account.name}}</span>
+                </div>
+              </td>
               <td>
                 <span [class]="'badge badge-' + getTypeBadge(account.type)">
                   {{account.type}}
@@ -170,7 +187,7 @@ import * as XLSX from 'xlsx';
     </div>
 
     <!-- Add/Edit Modal -->
-    <div *ngIf="showModal" class="modal-overlay" (click)="closeModal()">
+    <div *ngIf="showModal" class="modal-overlay" (click)="onModalBackdropClick($event)">
       <div class="modal-content" (click)="$event.stopPropagation()">
         <div class="modal-header">
           <h3>
@@ -238,7 +255,7 @@ import * as XLSX from 'xlsx';
     </div>
 
     <!-- Add Entry Modal -->
-    <div *ngIf="showEntryModal" class="modal-overlay" (click)="closeEntryModal()">
+    <div *ngIf="showEntryModal" class="modal-overlay" (click)="onEntryBackdropClick($event)">
       <div class="modal-content" (click)="$event.stopPropagation()">
         <div class="modal-header">
           <h3>
@@ -356,11 +373,11 @@ import * as XLSX from 'xlsx';
   `,
   styles: [`
     .page-header {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      padding: 30px;
-      margin: -20px -20px 30px -20px;
-      border-radius: 0 0 15px 15px;
-      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      background: var(--bg-card, #ffffff);
+      padding: 22px 24px;
+      margin: -8px -8px 18px -8px;
+      border-radius: 8px;
+      border: 1px solid var(--gray-100);
     }
     .header-content {
       display: flex;
@@ -368,20 +385,35 @@ import * as XLSX from 'xlsx';
       align-items: center;
     }
     .page-header h1 {
-      color: white;
+      color: var(--gray-900);
       margin: 0;
-      font-size: 28px;
+      font-size: 22px;
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
+      font-weight: 700;
     }
     .header-actions {
       display: flex;
       gap: 10px;
+      align-items: center;
     }
     .header-actions .btn {
-      padding: 10px 20px;
+      padding: 8px 14px;
       font-weight: 600;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--gray-200);
+      color: var(--gray-800);
+    }
+    .import-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
     }
     
     .filters-section {
@@ -389,6 +421,49 @@ import * as XLSX from 'xlsx';
       gap: 15px;
       margin-bottom: 25px;
       align-items: center;
+    }
+    .notification-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      border: 1px solid transparent;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .notification-banner.success {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: #065f46;
+    }
+    .notification-banner.error {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #991b1b;
+    }
+    .notification-banner.info {
+      background: rgba(59, 130, 246, 0.14);
+      border-color: rgba(59, 130, 246, 0.35);
+      color: #1e3a8a;
+    }
+    .notification-close {
+      border: none;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .notification-close:hover {
+      background: rgba(0, 0, 0, 0.08);
+    }
+    @media (max-width: 900px) {
+      .filters-section { flex-direction: column; align-items: stretch; }
+      .header-content { flex-direction: column; gap: 12px; align-items: flex-start; }
+      .header-actions { width: 100%; justify-content: flex-end; }
     }
     .search-box {
       flex: 1;
@@ -399,7 +474,7 @@ import * as XLSX from 'xlsx';
       left: 15px;
       top: 50%;
       transform: translateY(-50%);
-      color: #999;
+      color: var(--gray-500);
     }
     .search-box input {
       padding-left: 45px;
@@ -410,7 +485,7 @@ import * as XLSX from 'xlsx';
     }
     
     .tabs-container {
-      border-bottom: 2px solid #e0e0e0;
+      border-bottom: 2px solid var(--gray-200);
       margin-bottom: 25px;
     }
     .tabs {
@@ -422,18 +497,18 @@ import * as XLSX from 'xlsx';
       background: transparent;
       border: none;
       border-bottom: 3px solid transparent;
-      color: #666;
+      color: var(--gray-600);
       font-weight: 600;
       cursor: pointer;
       transition: all 0.3s;
     }
     .tab:hover {
-      color: #667eea;
-      background: #f8f9fa;
+      color: var(--primary);
+      background: var(--gray-50);
     }
     .tab.active {
-      color: #667eea;
-      border-bottom-color: #667eea;
+      color: var(--primary);
+      border-bottom-color: var(--primary);
     }
     
     .tab-content {
@@ -455,19 +530,19 @@ import * as XLSX from 'xlsx';
       border-collapse: collapse;
     }
     .accounts-table th {
-      background: #f8f9fa;
+      background: var(--gray-50);
       padding: 15px;
       text-align: left;
       font-weight: 600;
-      color: #333;
-      border-bottom: 2px solid #e0e0e0;
+      color: var(--gray-700);
+      border-bottom: 2px solid var(--gray-200);
     }
     .accounts-table td {
       padding: 15px;
-      border-bottom: 1px solid #f0f0f0;
+      border-bottom: 1px solid var(--gray-100);
     }
     .accounts-table tr:hover {
-      background: #f8f9fa;
+      background: var(--gray-50);
     }
     
     .badge {
@@ -476,10 +551,10 @@ import * as XLSX from 'xlsx';
       font-size: 12px;
       font-weight: 600;
     }
-    .badge-success { background: #d4edda; color: #155724; }
-    .badge-warning { background: #fff3cd; color: #856404; }
-    .badge-info { background: #d1ecf1; color: #0c5460; }
-    .badge-danger { background: #f8d7da; color: #721c24; }
+    .badge-success { background: rgba(31, 122, 90, 0.12); color: var(--success); }
+    .badge-warning { background: rgba(183, 121, 31, 0.12); color: var(--warning); }
+    .badge-info { background: rgba(31, 75, 110, 0.12); color: var(--primary); }
+    .badge-danger { background: rgba(180, 83, 9, 0.12); color: var(--danger); }
     
     .status-badge {
       padding: 5px 12px;
@@ -487,51 +562,50 @@ import * as XLSX from 'xlsx';
       font-size: 12px;
       font-weight: 600;
     }
-    .status-active {
-      background: #d4edda;
-      color: #155724;
-    }
-    .status-inactive {
-      background: #f8d7da;
-      color: #721c24;
-    }
+    .status-active { background: rgba(31, 122, 90, 0.12); color: var(--success); }
+    .status-inactive { background: rgba(180, 83, 9, 0.12); color: var(--danger); }
     
     .action-btn {
-      padding: 8px 12px;
+      width: 38px;
+      height: 38px;
+      padding: 0;
       border: none;
-      border-radius: 5px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
-      margin-right: 5px;
-      transition: all 0.2s;
+      margin-right: 8px;
+      transition: transform .12s ease, box-shadow .12s ease;
+      box-shadow: none;
     }
+    .action-btn i { font-size: 14px; line-height: 1; }
     .edit-btn {
-      background: #3b82f6;
-      color: white;
+      background: var(--primary);
+      color: #fff;
     }
-    .edit-btn:hover {
-      background: #2563eb;
-    }
+    .edit-btn:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(59,130,246,0.12); }
     .entry-btn {
-      background: #10b981;
-      color: white;
+      background: var(--success);
+      color: #fff;
     }
-    .entry-btn:hover {
-      background: #059669;
-    }
+    .entry-btn:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(16,185,129,0.12); }
     .delete-btn {
-      background: #6c757d;
-      color: white;
+      background: #6b7280;
+      color: #fff;
+      opacity: 0.98;
     }
-    .delete-btn:hover {
-      background: #5a6268;
-    }
+    .delete-btn:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(100,116,139,0.12); }
+    /* Lightweight icons for view-only rows (no colored background) */
     .view-btn {
-      background: #17a2b8;
-      color: white;
+      background: transparent;
+      color: var(--gray-600);
+      width: 36px;
+      height: 36px;
+      border-radius: 6px;
+      margin-right: 6px;
     }
-    .view-btn:hover {
-      background: #138496;
-    }
+    .view-btn:hover { background: var(--gray-50); color: var(--gray-800); }
     
     .hierarchy-container {
       display: grid;
@@ -586,6 +660,19 @@ import * as XLSX from 'xlsx';
       font-weight: 500;
       color: #333;
     }
+    .account-name-cell {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .accounts-table .account-row-icon {
+      font-size: 16px;
+      color: var(--primary);
+      width: 20px;
+      text-align: center;
+      opacity: 0.95;
+    }
+    .account-name-text { color: var(--gray-900); font-weight: 600; }
     .account-balance {
       font-weight: 700;
       color: #28a745;
@@ -785,6 +872,9 @@ export class AccountsComponent implements OnInit {
   selectedAccount: any = null;
   canEdit = false;
   currentUser = '';
+  notificationMessage = '';
+  notificationType: 'success' | 'error' | 'info' = 'info';
+  private notificationTimer: ReturnType<typeof setTimeout> | null = null;
   
   formData: any = {
     code: '',
@@ -834,22 +924,100 @@ export class AccountsComponent implements OnInit {
         this.currentUser = user.username;
       },
       error: () => {
-        this.canEdit = false;
-        this.currentUser = 'Guest';
+        this.canEdit = this.authService.canEdit();
+        this.currentUser = this.authService.getUsername();
       }
     });
   }
   
   load() {
-    this.api.list().subscribe((data: any) => {
-      this.accounts = data;
-      this.filteredAccounts = data;
-      this.updateHierarchy();
+    this.api.list().subscribe({
+      next: (data: any) => {
+        const normalized = (data || []).map((account: any) => {
+          const rawId = account?.id ?? account?.accountId;
+          const idStr = rawId != null ? String(rawId) : '';
+          return {
+            ...account,
+            id: idStr || account?.id
+          };
+        });
+        this.accounts = normalized;
+        this.filteredAccounts = normalized;
+        this.updateHierarchy();
+      },
+      error: (err) => {
+        this.showNotification(`Unable to load accounts. ${this.getApiErrorMessage(err)}`, 'error');
+      }
     });
   }
 
+  importAccounts(event: any) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e: any) => {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheet = workbook.SheetNames[0];
+        const rows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet]);
+        let created = 0;
+        rows.forEach((r: any) => {
+          const account = {
+            code: String(r['Account Code'] || r['code'] || r['Code'] || ''),
+            name: r['Account Name'] || r['name'] || '',
+            type: (r['Type'] || r['type'] || 'ASSET').toString().toUpperCase(),
+            subType: r['Sub Type'] || r['subType'] || '',
+            balance: parseFloat(r['Balance'] || 0) || 0,
+            status: r['Status'] || 'Active'
+          };
+          if (!account.code || !account.name) return;
+          this.api.create(account).subscribe({
+            next: () => {
+              created++;
+              if (created === rows.length) {
+                this.showNotification('Import complete.', 'success');
+                this.load();
+              }
+            },
+            error: () => { /* ignore individual errors */ }
+          });
+        });
+      } catch (err) {
+        console.error('Import error', err);
+        this.showNotification('Failed to import file.', 'error');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+    // clear input
+    event.target.value = null;
+  }
+
   viewAccount(account: any) {
-    alert(`Account Details:\n\nCode: ${account.code}\nName: ${account.name}\nType: ${account.type}\nBalance: $${account.balance.toFixed(2)}\nStatus: ${account.status}`);
+    const balance = Number(account.balance || 0).toFixed(2);
+    this.showNotification(`Account ${account.code} | ${account.name} | ${account.type} | $${balance} | ${account.status}`, 'info');
+  }
+
+  private showNotification(message: string, type: 'success' | 'error' | 'info' = 'info') {
+    this.notificationMessage = message;
+    this.notificationType = type;
+
+    if (this.notificationTimer) {
+      clearTimeout(this.notificationTimer);
+    }
+
+    this.notificationTimer = setTimeout(() => {
+      this.clearNotification();
+    }, 6000);
+  }
+
+  clearNotification() {
+    this.notificationMessage = '';
+    if (this.notificationTimer) {
+      clearTimeout(this.notificationTimer);
+      this.notificationTimer = null;
+    }
   }
 
   filterAccounts() {
@@ -912,12 +1080,36 @@ export class AccountsComponent implements OnInit {
       status: 'Active'
     };
     this.showModal = true;
+    this.focusAccountCodeInput();
   }
 
   editAccount(account: any) {
     this.editingAccount = account;
     this.formData = { ...account };
     this.showModal = true;
+    this.focusAccountCodeInput();
+  }
+
+  onModalBackdropClick(event: MouseEvent) {
+    if (event.target === event.currentTarget) {
+      this.closeModal();
+    }
+  }
+
+  onEntryBackdropClick(event: MouseEvent) {
+    if (event.target === event.currentTarget) {
+      this.closeEntryModal();
+    }
+  }
+
+  private focusAccountCodeInput() {
+    setTimeout(() => {
+      const input = document.querySelector('input[name="code"]') as HTMLInputElement | null;
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    }, 0);
   }
 
   closeModal() {
@@ -935,7 +1127,7 @@ export class AccountsComponent implements OnInit {
 
   saveAccount() {
     if (!this.formData.code || !this.formData.name) {
-      alert('Please fill in all required fields');
+      this.showNotification('Please fill in all required fields.', 'error');
       return;
     }
 
@@ -943,38 +1135,38 @@ export class AccountsComponent implements OnInit {
       // Update existing account
       this.api.update(this.editingAccount.id, this.formData).subscribe({
         next: () => {
-          alert('Account updated successfully!');
+          this.showNotification('Account updated successfully.', 'success');
           this.closeModal();
           this.load();
         },
-        error: () => alert('Error updating account')
+        error: (err) => this.showNotification(`Error updating account. ${this.getApiErrorMessage(err)}`, 'error')
       });
     } else {
       // Create new account
       this.api.create(this.formData).subscribe({
         next: () => {
-          alert('Account created successfully!');
+          this.showNotification('Account created successfully.', 'success');
           this.closeModal();
           this.load();
         },
-        error: () => alert('Error creating account. Account code may already exist.')
+        error: (err) => this.showNotification(`Error creating account. ${this.getApiErrorMessage(err)}`, 'error')
       });
     }
   }
 
-  deleteAccount(id: number) {
-    if (!confirm('Are you sure you want to delete this account?')) return;
+  async deleteAccount(id: number) {
+    if (!(await appConfirm('Are you sure you want to delete this account?'))) return;
     
     this.api.delete(id).subscribe({
       next: () => {
-        alert('Account deleted successfully!');
+        this.showNotification('Account deleted successfully.', 'success');
         this.load();
       },
-      error: () => alert('Error deleting account. It may be used in journal entries.')
+      error: () => this.showNotification('Error deleting account. It may be used in journal entries.', 'error')
     });
   }
 
-  loadSampleData() {
+  loadSampleData(retried = false) {
     const sampleAccounts = [
       { code: '1000', name: 'Cash', type: 'ASSET', subType: 'Current Asset', status: 'Active' },
       { code: '1100', name: 'Accounts Receivable', type: 'ASSET', subType: 'Current Asset', status: 'Active' },
@@ -992,19 +1184,70 @@ export class AccountsComponent implements OnInit {
       { code: '6200', name: 'Utilities Expense', type: 'EXPENSE', subType: '', status: 'Active' }
     ];
 
-    let created = 0;
-    sampleAccounts.forEach(account => {
-      this.api.create(account).subscribe({
-        next: () => {
-          created++;
-          if (created === sampleAccounts.length) {
-            alert('Sample data loaded successfully!');
-            this.load();
-          }
-        },
-        error: () => {} // Ignore duplicates
-      });
+    this.api.list().subscribe({
+      next: (existing: any[]) => {
+        const existingCodes = new Set((existing || []).map((a: any) => String(a?.code || '').trim()));
+        const toCreate = sampleAccounts.filter((a) => !existingCodes.has(a.code));
+
+        if (toCreate.length === 0) {
+          this.showNotification('All 14 sample accounts already exist. Nothing new was added.', 'info');
+          this.load();
+          return;
+        }
+
+        let created = 0;
+        let failed = 0;
+        let completed = 0;
+
+        toCreate.forEach((account) => {
+          this.api.create(account).subscribe({
+            next: () => {
+              created++;
+              completed++;
+              if (completed === toCreate.length) {
+                this.showNotification(`Sample accounts completed. Added: ${created}, Already existing: ${sampleAccounts.length - toCreate.length}, Failed: ${failed}.`, failed > 0 ? 'error' : 'success');
+                this.load();
+              }
+            },
+            error: () => {
+              failed++;
+              completed++;
+              if (completed === toCreate.length) {
+                this.showNotification(`Sample accounts completed. Added: ${created}, Already existing: ${sampleAccounts.length - toCreate.length}, Failed: ${failed}.`, failed > 0 ? 'error' : 'success');
+                this.load();
+              }
+            }
+          });
+        });
+      },
+      error: (err) => {
+        if (!retried && err?.status === 0) {
+          this.showNotification('Backend is waking up. Retrying sample account load...', 'info');
+          setTimeout(() => this.loadSampleData(true), 1500);
+          return;
+        }
+        this.showNotification(`Unable to verify existing accounts before adding samples. ${this.getApiErrorMessage(err)}`, 'error');
+      }
     });
+  }
+
+  private getApiErrorMessage(err: any): string {
+    const status = err?.status;
+    const serverMessage = err?.error?.message || err?.error?.error || err?.message;
+
+    if (status === 403) {
+      return 'Permission denied by backend (403). Use ACCOUNTANT user (admin/admin123) from top-right role switch, then retry.';
+    }
+
+    if (status === 400) {
+      return 'Bad request (400). The account code may already exist or required fields are invalid.';
+    }
+
+    if (status === 0) {
+      return 'Cannot reach backend service. Please restart the app and try again.';
+    }
+
+    return serverMessage || 'Unexpected server error.';
   }
 
   openEntryModal(account: any) {
@@ -1057,12 +1300,19 @@ export class AccountsComponent implements OnInit {
 
   createJournalEntry() {
     if (!this.isBalanced()) {
-      alert('Entry must be balanced (Total Debit = Total Credit)');
+      this.showNotification('Entry must be balanced (Total Debit = Total Credit).', 'error');
       return;
     }
 
     if (!this.entryData.offsetAccountId) {
-      alert('Please enter an offset account ID');
+      this.showNotification('Please select an offset account.', 'error');
+      return;
+    }
+
+    const mainAccountId = String(this.selectedAccount?.id ?? this.selectedAccount?.accountId ?? '');
+    const offsetAccountId = String(this.entryData.offsetAccountId ?? '');
+    if (!mainAccountId || !offsetAccountId) {
+      this.showNotification('Invalid account selection. Please reload and try again.', 'error');
       return;
     }
 
@@ -1073,13 +1323,13 @@ export class AccountsComponent implements OnInit {
       status: 'DRAFT',
       lines: [
         {
-          accountId: this.selectedAccount.id,
+          accountId: mainAccountId,
           debit: parseFloat(this.entryData.mainDebit) || 0,
           credit: parseFloat(this.entryData.mainCredit) || 0,
           description: this.entryData.description
         },
         {
-          accountId: parseInt(this.entryData.offsetAccountId),
+          accountId: offsetAccountId,
           debit: parseFloat(this.entryData.offsetDebit) || 0,
           credit: parseFloat(this.entryData.offsetCredit) || 0,
           description: this.entryData.description
@@ -1088,11 +1338,11 @@ export class AccountsComponent implements OnInit {
     };
 
     // Validate account IDs before creating journal
-    const mainAccountExists = this.accounts.find(a => a.id === this.selectedAccount.id);
-    const offsetAccountExists = this.accounts.find(a => a.id === parseInt(this.entryData.offsetAccountId));
+    const mainAccountExists = this.accounts.find(a => String(a.id ?? a.accountId ?? '') === mainAccountId);
+    const offsetAccountExists = this.accounts.find(a => String(a.id ?? a.accountId ?? '') === offsetAccountId);
     
     if (!mainAccountExists || !offsetAccountExists) {
-      alert('Error: One or both accounts not found in database. Please reload the page and try again.');
+      this.showNotification('One or both accounts were not found. Please reload and try again.', 'error');
       return;
     }
 
@@ -1109,32 +1359,32 @@ export class AccountsComponent implements OnInit {
             this.journalApi.post(response.id).subscribe({
               next: () => {
                 console.log('Journal posted:', response.id);
-                alert(`Entry created and posted successfully! Account balance updated.\n\nJournal ID: ${response.id}`);
+                this.showNotification(`Entry created and posted successfully. Journal ID: ${response.id}.`, 'success');
                 this.closeEntryModal();
                 this.load(); // Refresh to show updated balance
               },
               error: (err) => {
                 console.error('Error posting journal:', err);
-                alert(`Entry created and approved but posting failed.\nJournal ID: ${response.id}\n\nError: ${err.error?.message || err.message || 'Unknown error'}`);
+                this.showNotification(`Entry created and approved, but posting failed. Journal ID: ${response.id}. Error: ${err.error?.message || err.message || 'Unknown error'}`, 'error');
               }
             });
           },
           error: (err) => {
             console.error('Error approving journal:', err);
-            alert(`Entry created but approval failed.\nJournal ID: ${response.id}\n\nError: ${err.error?.message || err.message || 'Unknown error'}\n\nPlease check the backend console for details.`);
+            this.showNotification(`Entry created but approval failed. Journal ID: ${response.id}. Error: ${err.error?.message || err.message || 'Unknown error'}`, 'error');
           }
         });
       },
       error: (err) => {
         console.error('Error creating entry:', err);
-        alert(`Error creating journal entry.\n\nError: ${err.error?.message || err.message || 'Unknown error'}`);
+        this.showNotification(`Error creating journal entry. ${err.error?.message || err.message || 'Unknown error'}`, 'error');
       }
     });
   }
 
   exportAccounts() {
     if (!this.filteredAccounts || this.filteredAccounts.length === 0) {
-      alert('No accounts to export. Please add accounts first.');
+      this.showNotification('No accounts to export. Please add accounts first.', 'info');
       return;
     }
 

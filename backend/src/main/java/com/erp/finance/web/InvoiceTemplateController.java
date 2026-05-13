@@ -55,7 +55,7 @@ public class InvoiceTemplateController {
     }
     
     @GetMapping("/{id}")
-    public ResponseEntity<InvoiceTemplate> getTemplateById(@PathVariable("id") Long id) {
+    public ResponseEntity<InvoiceTemplate> getTemplateById(@PathVariable("id") String id) {
         try {
             InvoiceTemplate template = invoiceTemplateService.getTemplateById(id);
             return ResponseEntity.ok(template);
@@ -76,7 +76,7 @@ public class InvoiceTemplateController {
     
     @PutMapping("/{id}")
     public ResponseEntity<InvoiceTemplate> updateTemplate(
-            @PathVariable("id") Long id, 
+            @PathVariable("id") String id, 
             @RequestBody InvoiceTemplate template) {
         try {
             InvoiceTemplate updated = invoiceTemplateService.updateTemplate(id, template);
@@ -89,7 +89,7 @@ public class InvoiceTemplateController {
     }
     
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteTemplate(@PathVariable("id") Long id) {
+    public ResponseEntity<Void> deleteTemplate(@PathVariable("id") String id) {
         try {
             invoiceTemplateService.deleteTemplate(id);
             return ResponseEntity.noContent().build();

@@ -1,44 +1,26 @@
 package com.erp.finance.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.annotation.Id;
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "users")
+@Document(collection = "users")
 public class User {
     
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
     
-    @Column(nullable = false, unique = true)
     private String username;
-    
-    @Column(nullable = false)
     private String password;
-    
-    @Column(nullable = false)
     private String fullName;
-    
-    @Column(nullable = false)
     private String email;
     
     private String phone;
     
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
     private UserRole role;
-    
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
     private UserStatus status;
-    
     private String avatar;
-    
-    @Column(name = "created_date")
     private LocalDateTime createdDate;
-    
-    @Column(name = "last_login")
     private LocalDateTime lastLogin;
     
     private String department;
@@ -46,8 +28,10 @@ public class User {
     private String notes;
     
     public enum UserRole {
+        ADMIN,
         SYSTEM_ADMIN,
         ACCOUNTANT,
+        ASSISTANT_ACCOUNTANT,
         ACCOUNT_EXECUTIVE
     }
     
@@ -64,11 +48,11 @@ public class User {
     }
     
     // Getters and Setters
-    public Long getId() {
+    public String getId() {
         return id;
     }
     
-    public void setId(Long id) {
+    public void setId(String id) {
         this.id = id;
     }
     

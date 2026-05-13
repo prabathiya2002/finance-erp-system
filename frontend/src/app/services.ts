@@ -3,7 +3,7 @@
 // Services act as a bridge between Angular components and the Spring Boot backend
 
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 
 // ============================================
 // ACCOUNTS SERVICE - Chart of Accounts Management
@@ -43,22 +43,25 @@ export class JournalsService {
   list() { return this.http.get<any[]>('/api/journals'); }
   
   // Get one specific journal entry by ID
-  getById(id: number) { return this.http.get(`/api/journals/${id}`); }
+  getById(id: number | string) { return this.http.get(`/api/journals/${id}`); }
   
   // Create a new journal entry (with debit and credit lines)
-  create(body: any) { return this.http.post('/api/journals', body); }
+  create(body: any) {
+    const headers = new HttpHeaders({ 'Content-Type': 'application/json' });
+    return this.http.post('/api/journals', body, { headers });
+  }
   
   // Approve a journal entry (requires authorization)
   // Status changes from DRAFT → APPROVED
-  approve(id: number) { return this.http.post(`/api/journals/${id}/approve`, {}); }
+  approve(id: number | string) { return this.http.post(`/api/journals/${id}/approve`, {}); }
   
   // Post a journal entry to the General Ledger
   // This updates account balances - can't be easily undone!
   // Status changes from APPROVED → POSTED
-  post(id: number) { return this.http.post(`/api/journals/${id}/post`, {}); }
+  post(id: number | string) { return this.http.post(`/api/journals/${id}/post`, {}); }
   
   // Delete a journal entry (only if not yet posted)
-  delete(id: number) { return this.http.delete(`/api/journals/${id}`); }
+  delete(id: number | string) { return this.http.delete(`/api/journals/${id}`); }
 }
 
 // ============================================
@@ -137,6 +140,9 @@ export class FinanceService {
   updateAPInvoice(id: any, invoice: any) { return this.http.put(`/api/ap/invoices/${id}`, invoice); }
   deleteAPInvoice(id: any) { return this.http.delete(`/api/ap/invoices/${id}`); }
   payAPInvoice(id: any) { return this.http.post(`/api/ap/invoices/${id}/pay`, {}); }
+  reverseAPInvoice(id: any, reason?: string) {
+    return this.http.post(`/api/ap/invoices/${id}/reverse`, { reason: reason || '' });
+  }
   
   // === VENDORS ===
   // Companies/people we buy things from
@@ -159,6 +165,9 @@ export class FinanceService {
   createARInvoice(invoice: any) { return this.http.post('/api/ar/invoices', invoice); }
   updateARInvoice(id: any, invoice: any) { return this.http.put(`/api/ar/invoices/${id}`, invoice); }
   deleteARInvoice(id: any) { return this.http.delete(`/api/ar/invoices/${id}`); }
+  reverseARInvoice(id: any, reason?: string) {
+    return this.http.post(`/api/ar/invoices/${id}/reverse`, { reason: reason || '' });
+  }
   
   // === AR INVOICES WITH ITEMS (DETAILED) ===
   // Invoices with itemized line items (like a supermarket receipt)
